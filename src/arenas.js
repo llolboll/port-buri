@@ -293,9 +293,9 @@ export class MarineArena{
   this.gfx.length=alive;m.count=alive;m.instanceMatrix.needsUpdate=true;
   if(m.instanceColor)m.instanceColor.needsUpdate=true
  }
- paint(){
+ paint(forecast=null){
   const s=this.sim,m=this.mode,t=s.elapsed;
-  if(this.fair)this.fair.update();
+  if(this.fair)this.fair.update(forecast);
   if(this.field){
    for(let [i,c] of s.tiles.entries()){
     let h=this.floor,sc=1,l=t-c.stamp;
@@ -329,7 +329,7 @@ export class MarineArena{
   });
   const pointMax=Math.max(...s.scores);
   this.cast.forEach(({root,body,arm,feet,sh,halo},i)=>{
-   const p=s.players[i],out=p.out>0,water=m==='cannon',walk=clamp(Math.hypot(p.vx,p.vz)/3.7,0,1),y=water?.085+.047*S(t*2.7+i):this.floor;
+   const p=forecast?.j===i?forecast:s.players[i],out=p.out>0,water=m==='cannon',walk=clamp(Math.hypot(p.vx,p.vz)/3.7,0,1),y=water?.085+.047*S(t*2.7+i):this.floor;
    const dash=p.dash>0,ph=p.run;
    root.visible=halo.visible=sh.visible=!out;this.pins[i].hidden=out;
    if(!out){
@@ -366,7 +366,7 @@ export class MarineArena{
  dispose(){
   const all=new Set(),mats=new Set();
   this.g.traverse(m=>{if(m.geometry&&!m.isSprite)all.add(m.geometry);if(m.isInstancedMesh)m.dispose();if(m.material&&m.material!==paint&&m.material!==lit)mats.add(m.material)});
-  for(let g of all)g.dispose();for(let m of mats){m.map?.dispose();m.dispose()}
+  for(let g of all)g.dispose();for(let m of mats){if(!m.map?.userData.shared)m.map?.dispose();m.dispose()}
   this.w.scene.remove(this.g);this.w.channel=null
  }
 }

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {PI,TAU,S,C,clamp,Kit,tree,ship,house,flag,tower,lit,dark,brass,edge,sail,timber,wood,plank,paint,randgen} from './art.js';
 import {paintShips,shadow,haze} from './world.js';
+import {landmark} from './landmarks.js';
 import {BOARD,GUILDS} from './data.js';
 
 // Each district has a different shoreline, flora and building materials.
@@ -12,12 +13,28 @@ const reefs=[
  [0xb3dfe4,0x6593a4,0x5e7189,0xc0e7f7],
  [0xd4c15c,0x909840,0xb3754c,0xffda8b],
  [0xf2feff,0xa7cef1,0x4478a0,0x8cdfeb],
- [0xa6c85f,0x699752,0x926576,0xffcf9b]
+ [0xa6c85f,0x699752,0x926576,0xffcf9b],
+ [0x89656b,0x564653,0x453544,0xff9560],
+ [0xb2d458,0x6da241,0x875855,0xf6db86],
+ [0xf8cc74,0xcf8448,0xae5d37,0xffdfa1],
+ [0x8c88cc,0x4c5292,0x535388,0x98e7ec]
 ];
 // Only chart coordinates scale. Land, wharves and ships keep their physical size.
 export const islandSpacing=2;
 // The same logical ports have compatible positions on the short and long charts.
 // Routes connect the mouths of harbours, with waypoints outside the shallow coasts.
+const grandItinerary=[
+ [-19,38],[-18.6,26],[-28.1,21.1],[-20.5,12.3],[-2.7,21.1],[4.9,10.6],
+ [16.3,9.6],[10.5,-2.5],[6.3,-12.9],[2.9,-24],[-7.9,-20.2],[-13.2,-5],
+ [-23.2,-14.6],[-33.2,-8.6],[-31.7,4.2],[-40.1,10.6],[-41,21.3],[-51.7,28.2],
+ [-32.3,34.4],[-45.2,39.4],[-64.4,35.6],[-66.1,16.7],[-52.2,6.4],[-43.2,-3.4],
+ [-36.6,-21.8],[-51,-28.3],[-50.4,-17.2],[-63.9,-6.7],[-63.4,-19.4],[-66.5,-34.2],
+ [-50.4,-38.7],[-39.6,-40.7],[-31,-33.2],[-15.7,-40],[-6,-36.2],[4.4,-36.6],
+ [17.6,-40],[32,-35.2],[46.6,-36.6],[60.5,-34.6],[66.5,-22.7],[63.1,-10.8],
+ [59.5,1.3],[52.2,-16.7],[41.1,-2.4],[30.8,-18.4],[15.3,-25.3],[19.3,-14.9],
+ [23.1,-3.2],[30.9,7],[51.4,12.7],[60.2,21.5],[57.1,37.8],[47.2,31.2],
+ [33.5,39.6],[40.2,19.4],[26.2,20.5],[12.9,22.9],[13.8,36.4],[-2.8,39.2]
+];
 const longItinerary=[
  [-20,21],[-30.4,17.4],[-40.5,23.4],[-42.8,11.3],[-33.6,6.6],[-20.8,5.6],
  [-32.2,-4.3],[-43.1,-3.1],[-39.5,-17.2],[-29.5,-14.5],[-25.1,-25.5],
@@ -35,7 +52,7 @@ const shortItinerary=[
  [35.73,1.76],[33.67,14.74],[23.43,18.46],[19.9,6.17],[12.68,15.46],[3.74,21.6],[-5.58,17.745]
 ];
 export function chart(n=36){
- const grid=n===36?longItinerary:shortItinerary,rnd=randgen(63312);
+ const grid=n===60?grandItinerary:n===36?longItinerary:shortItinerary,rnd=randgen(63312);
  return grid.map(([x,z],i)=>{
   let v=BOARD[i],g=v.g>=0?v.g:(i===0?0:BOARD.slice(0,i).reverse().find(t=>t.g>=0).g);
   let radius=(i===0?3.73:v.g===-1?2.945:2.79+rnd()*.666);
@@ -179,7 +196,9 @@ function wharf(k,t){
  k.box(-.188,.513,len-.626,.276,.264,.304,0xe49d51)
 }
 function flora(k,x,y,z,h,g,a){
- if(g===3||g===5)palm(k,x,y,z,h,a);
+ if(g===8)k.gem(x,y+h*.32,z,h*.23,h*.44,h*.19,0xf67a34,a);
+ else if(g===11)k.gem(x,y+h*.35,z,h*.23,h*.54,h*.22,0x80e9ff,a);
+ else if(g===3||g===5||g===10)palm(k,x,y,z,h,a);
  else if(g===7||g===2||g===1)blossom(k,x,y,z,h,g,a);
  else if(g===6||g===4)iceTree(k,x,y,z,h,a);
  else tree(k,x,y,z,h,Math.floor(Math.abs(a))%3)
@@ -249,6 +268,8 @@ export function seaport(t){
   tower(k,-.34,.765,-.479,.879);
   for(let [x,z,r] of [[-1.6,.139,.52],[1.624,-.397,-.44],[.777,.522,.08],[-1.023,.863,.179]])k.sub(x,.765,z,r,.874,()=>house(k,0,0,0,1.076,1.079,1.055,x>1?0x27798e:0xe54228));
   for(let i=0;i<6;i++)tree(k,-1.7+i*.661,.755,-1.23,.86+1.064*rnd(),i%3)
+ }else if((t.type==='port'||t.type==='wonder')&&g>=8){
+  landmark(k,t,hue,rnd)
  }else if(t.type==='port'){
   const high=g===4||g===6||g===1;
   boulder(k,-.835,.425,-.772,1.316,1.18,high?2.36+rnd()*1.34:1.28+rnd()*.754,high?rock:side,snow,t.i);
@@ -270,7 +291,7 @@ export function seaport(t){
    crane(k,-.584,.757,.036,-.32);
    house(k,.813,.754,-.588,1.173,.96,1.093,0x296e8b)
   }else if(t.type==='market'){bazaar(k,-.574,.768,.044,0xe24727,.26);bazaar(k,.976,.765,-.383,0x17819d,-.312)}
-  else if(t.type==='trial')arena(k,t,rnd);
+  else if(t.type==='trial'||t.type==='clash')arena(k,t,rnd);
   else eruption(k,t);
   for(let j=0;j<4;j++)flora(k,j%2?-1.693:1.693,.587,.644-j*.428,1.24+rnd()*.788,g,j+t.i)
  }

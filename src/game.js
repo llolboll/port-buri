@@ -1,3 +1,4 @@
+import {navigation,initialPin} from './nautical.js';
 import {allowed} from './turn.js';
 import {Table} from './board.js';
 import {islandSpacing} from './islands.js';
@@ -31,7 +32,7 @@ let botAt=0,viewedEntry=null,practiceBots=read('practiceBots'),watchKeys=null,cr
 if(!Party.isCup(cup))cup=null;
 if(!Array.isArray(practiceBots)||practiceBots.length!==3||practiceBots[0]||practiceBots.some(v=>typeof v!=='boolean'))practiceBots=[false,false,false];
 let lesson=null,s=slot(0),mode='home',activeDialog='',previewOnly=false,busy=false,challenge=null,toastID,deal=null,prepared=null,level=1;
-let pref={names:[...FLEETS],jobs:[0,2,3],bots:[false,false,false],aiLevel:1,mode:0,calm:false};
+let pref={names:[...FLEETS],jobs:[0,2,3],bots:[false,false,false],aiLevel:1,mode:0,chartSize:60,calm:false};
 if(s)pref={names:s.p.map(p=>p.name),jobs:s.p.map(p=>p.job),bots:s.p.map(p=>!!p.bot),aiLevel:s.aiLevel??1,mode:s.mode,calm:s.calm};
 const seed=()=>crypto.getRandomValues(new Uint32Array(1))[0]||38285;
 const defaults={quality:1,fps:30,sound:true,music:true,volume:55,motion:1,botPace:1};
@@ -159,6 +160,7 @@ function prepDeal(other){
  let blank=()=>({cash:0,cargo:0,wind:0,i:-1});
  return {type:'trade',other:other??(s.active+1)%3,give:blank(),take:blank()}
 }
+let selectedPin=0,chartFilter=0
 function show(k,n=0){
  let html='';
  switch(k){
@@ -179,7 +181,8 @@ function show(k,n=0){
  case 'trade':if(!deal)deal=prepDeal();html=P.tradePage(s,deal);break;
  case 'offer':html=P.tradeConfirm(s,deal,net.active);break;
  case 'goals':html=P.goalsPage(s);break;
- case 'atlas':html=P.atlasPage(s);break;
+ case 'atlas':selectedPin=E.cur(s).pos;chartFilter=0;html=navigation(s,selectedPin);break;
+ case 'legend':html=P.atlasPage(s);break;
  case 'forecast':html=P.forecastPage(s);break;
  case 'log':html=P.logPage(s);break;
  case 'botlog':html=BotUI.journal(s,n);break;
@@ -220,13 +223,22 @@ function beginTest(test,training){
 function training(i,multi){
  beginTest({ids:multi?[0,1,2]:[0],cause:multi?'race':'land',type:i,level,seed:seed()},true)
 }
-function toss(d){
+let tossStart=null
+function hint(cmd,next){
+ if(!cmd){tossStart=null;pop.querySelector('.rolloverlay')?.remove();return}
+ if(!['roll','reroll'].includes(cmd.type)||!options.motion||still||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ tossStart={at:performance.now(),dice:next.dice.join()}
+ fx('roll');toss(next.dice)
+}
+function toss(d,elapsed=0){
+ clearTimeout(toastID)
  let c=document.createElement('div');c.className='rolloverlay';
  c.innerHTML='<div class="toss">'+d.map((n,j)=>{
   let remain=[1,2,3,4,5,6].filter(x=>x!==n&&x!==7-n);
   return '<div class="cube">'+U.dice([n,...remain,7-n])+'</div>'
  }).join('')+'</div>';
  pop.replaceChildren(c)
+ for(const el of c.querySelectorAll('.cube')){if(options.motion===2)el.style.animationDuration='.39s';if(elapsed)el.style.animationDelay=-elapsed+'ms'}
 }
 function finishAnim(){
  clearTimeout(auto);world.moving=null;busy=false;document.body.classList.remove('busy');play()
@@ -245,9 +257,13 @@ function move(cmd,remote=false,authoritative=null){
  s=next;store();clear();let tell='';
  const anim=options.motion&&!still&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
  if(['roll','reroll'].includes(cmd.type)){
-  fx('roll');if(anim){
-   busy=true;document.body.classList.add('busy');toss(s.dice);if(options.motion===2)$$('.cube').forEach(el=>el.style.animationDuration='.39s');
-   auto=setTimeout(finishAnim,options.motion===2?417:937);return
+  const elapsed=tossStart?.dice===s.dice.join()?performance.now()-tossStart.at:0
+  tossStart=null
+  const remain=(options.motion===2?417:937)-elapsed
+  if(!elapsed)fx('roll')
+  if(anim&&remain>20){
+   busy=true;document.body.classList.add('busy');toss(s.dice,elapsed)
+   auto=setTimeout(finishAnim,remain);return
   }
  }
  if(cmd.type==='move'){previewOnly=false;viewedEntry=null;world.full=false}
@@ -341,11 +357,26 @@ function command(str){
  }
  if(lesson&&s.phase!=='race'&&!['close','sound','fs',Lesson.instruction(s,activeDialog)[1]].includes(str))return;
  if(a==='close')return close();
- if(mode==='board'&&actingBot()&&['roll','reroll','crew','repay','loan','move','land','raidOk','bid','end','endNow','takeTest','build','sell','sellNow','tech','marketDo','order','trade','partner','offer','accept','expedition','sail','council','vote','voteReveal','invest','projectReveal'].includes(a))return;
+ if(mode==='board'&&actingBot()&&['item','roll','reroll','crew','repay','loan','move','land','raidOk','bid','end','endNow','takeTest','build','sell','sellNow','tech','marketDo','order','trade','partner','offer','accept','expedition','sail','council','vote','voteReveal','invest','projectReveal'].includes(a))return;
  if(a==='fs')return fullscreen();
  if(a==='sound'||a==='music'){options[a]=!options[a];return optionsChange()}
  if(a==='set'){options[b]=j;quality();return optionsChange()}
  if(a==='home'){if(mode==='board')store();return menu()}
+ if(activeDialog==='atlas'&&(a==='atlasPick'||a==='atlasFilter')){
+  if(a==='atlasFilter'){
+   chartFilter=i;selectedPin=initialPin(s,i,selectedPin)
+  }else if(s.tiles[i])selectedPin=i
+  const panel=layer.querySelector('.scroll'),y=panel.scrollTop
+  remodal(navigation(s,selectedPin,chartFilter),'atlas')
+  layer.querySelector('.scroll').scrollTop=y
+  return
+ }
+ if(a==='locate'&&s?.tiles[i]){
+  close();world.full=false;world.focusOnly=true;world.inspectIsland=i;world.follow=true
+  world.yaw=.18;world.tilt=-.18;world.pan.set(0,0,0);world.zoom=1.34
+  world.position();world.project();world.dirty=true;drawOnce()
+  return
+ }
  if(a==='new')return menu('setup');
  if(a==='bot'){pref.bots[i]=!pref.bots[i];if(pref.bots.every(Boolean))pref.bots[i]=false;return menu('setup')}
  if(a==='allHuman'){pref.bots=[false,false,false];return menu('setup')}
@@ -369,7 +400,8 @@ function command(str){
   let n=cup.results.length;
   return beginTest({...cup.rounds[n],cause:'league',ids:[0,1,2],level:cup.level,stage:n+1,outOf:cup.rounds.length},true)
  }
- if(a==='mode'){pref.mode=i;return menu('setup')}
+ if(a==='mode'){pref.mode=i;if(!pref.mapChosen)pref.chartSize=i===2?28:60;return menu('setup')}
+ if(a==='chartSize'&&[28,36,60].includes(i)){pref.chartSize=i;pref.mapChosen=true;return menu('setup')}
  if(a==='job'){let n=pref.jobs[i];do n=(n+j+JOBS.length)%JOBS.length;while(pref.jobs.includes(n));pref.jobs[i]=n;return menu('setup')}
  if(a==='start'){
   let names=pref.names.map((v,id)=>v.trim()||FLEETS[id]);
@@ -413,6 +445,7 @@ function command(str){
  if(a==='voteReveal')return show('vote',1);
  if(a==='vote')return move({type:'vote',n:i,at:j});
  if(a==='council')return move({type:'council'});
+ if(a==='item')return move({type:'item',j:i})
  if(a==='roll'||a==='reroll'||a==='crew'||a==='repay'||a==='loan')return move({type:a});
  if(a==='move')return move({type:'move',n:i});
  if(a==='land'){
@@ -467,7 +500,7 @@ function bind(){
   lastAction=a;buttonTime=performance.now();if(!a.startsWith('ch:')||a.startsWith('ch:turn')||a.startsWith('ch:pick'))fx('tap');dispatch(a)
  });
  document.addEventListener('change',e=>{
-  let t=e.target;if(t.id==='calm'){pref.calm=t.checked;menu('setup')}
+  let t=e.target;if(t.id==='portSearch')return dispatch('atlasPick:'+t.value);if(t.id==='calm'){pref.calm=t.checked;menu('setup')}
   else if(t.id==='importfile'){let f=t.files[0];t.value='';loadFile(f)}
  });
  document.addEventListener('input',e=>{
@@ -525,14 +558,14 @@ function frame(now){
  if(still)return;
  if(challenge)net.tick(challenge,dt);
  const stop=challenge?challenge.phase!=='live'||challenge.paused||!['road','action'].includes(challenge.mode):!!activeDialog||mode==='setup';
- if(!stop||world.moving||world.dirty||world.renderer.shadowMap.needsUpdate){
+ if((!stop&&(options.motion!==0||challenge))||world.moving||world.dirty||world.renderer.shadowMap.needsUpdate&&world.renderer.shadowMap.enabled){
   world.draw(options.motion===0&&!challenge?0:dt);world.dirty=false
  }
 }
 import {network} from './network.js';
 export function run(){
  net=network(()=>({mode,lesson,s,busy,challenge,preview:previewOnly,dialog:activeDialog}),dispatch,{
-  valid:E.validateSave,move,play,notice,quit:leaveNetwork,validate:cmd=>E.act(s,cmd),
+  valid:E.validateSave,move,play,notice,hint,quit:leaveNetwork,validate:cmd=>E.act(s,cmd),
   friendly:index=>{
    const d=net.status()
    if(!d?.host||!d.access||d.r.offer||s.phase!=='ready'||busy||challenge||activeDialog||previewOnly)return false
@@ -545,7 +578,7 @@ export function run(){
    resetRemote()
    if(first)restoreDefaults()
    if(!first&&['roll','reroll','move'].includes(cmd?.type))move(cmd,true,next)
-   else{s=next;store();play()}
+   else{tossStart=null;s=next;store();play()}
   }
  });
  try{
@@ -556,7 +589,7 @@ export function run(){
     if(!d)return null
     return {seat:d.seat,host:d.host,leader:d.leader,can:d.can,actor:d.actor,access:d.access,epoch:d.r.epoch,rev:d.r.rev,clock:d.r.clock,goal:d.r.goal,events:d.r.events.length,roster:d.r.roster.map(x=>x.length===36?'here':x)}
    },get game(){return s},get world(){return world},get trial(){return challenge},get pref(){return pref},get opt(){return options},get dialog(){return activeDialog},call:dispatch,move,show,play,menu,
-    create:(mode=0,seed=6641)=>{s=E.createGame(['Рубин','Лазурь','Янтарь'],[0,2,3],mode,seed);store();play()},runTest:training,redraw:()=>world.draw(.01),
+    create:(mode=0,seed=6641,chartSize)=>{s=E.createGame(['Рубин','Лазурь','Янтарь'],[0,2,3],mode,seed,{chartSize});store();play()},runTest:training,redraw:()=>world.draw(.01),
     load:v=>{if(!E.validateSave(v))throw Error('bad test fixture');restoreDefaults();s=v;play()},tick:t=>{if(challenge)for(let f=0;f<t;f+=.025)challenge.tick(.025);world.draw(.036)}
    }
   }
@@ -572,5 +605,5 @@ function resetRemote(){
  challenge?.channel?.dispose();challenge=null;document.body.classList.remove('testing','busy');clear()
 }
 function leaveNetwork(msg,preserve=false){
- resetRemote();s=slot(0);if(!preserve)history.replaceState(null,'',location.pathname+location.search);menu();if(msg)notice(msg)
+ tossStart=null;resetRemote();s=slot(0);if(!preserve)history.replaceState(null,'',location.pathname+location.search);menu();if(msg)notice(msg)
 }

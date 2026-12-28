@@ -8,7 +8,11 @@ export const GUILDS=[
  {name:'Острова тумана',hue:'#64baff',roof:0x2a79ca,sigil:'cloud',goods:'Шёлк'},
  {name:'Золотой мыс',hue:'#ffdc6b',roof:0xeab21a,sigil:'sun',goods:'Пряности'},
  {name:'Ледяной пролив',hue:'#71ede1',roof:0x199996,sigil:'wave',goods:'Хрусталь'},
- {name:'Розовый архипелаг',hue:'#ff9dcb',roof:0xd8549a,sigil:'flag',goods:'Бархат'}
+ {name:'Розовый архипелаг',hue:'#ff9dcb',roof:0xd8549a,sigil:'flag',goods:'Бархат'},
+ {name:'Пепельная гряда',hue:'#ff966e',roof:0xbf4326,sigil:'bolt',goods:'Обсидиан'},
+ {name:'Ветряные луга',hue:'#adeb76',roof:0x63ac28,sigil:'wind',goods:'Полотно'},
+ {name:'Янтарные дюны',hue:'#ffcf73',roof:0xe79511,sigil:'eye',goods:'Янтарь'},
+ {name:'Звёздные воды',hue:'#adbbff',roof:0x5169ce,sigil:'star',goods:'Сапфиры'}
 ];
 const places=[
  ['start','Адмиралтейство'],
@@ -19,15 +23,20 @@ const places=[
  [4,'Сизый утёс'],['market','Западный торг'],[4,'Мыс туманов'],[4,'Ветряный'],
  ['trial','Зов маяка'],[5,'Жёлтый песок'],[5,'Пряный остров'],[5,'Золотые ворота'],
  ['trial','Белый шквал'],[6,'Стеклянный'],[6,'Снежный фьорд'],['dock','Малая верфь'],[6,'Ледокол'],
- [7,'Мыс Роз'],[7,'Княжеский'],[7,'Остров грёз']
+ [7,'Мыс Роз'],[7,'Княжеский'],[7,'Остров грёз'],
+ [8,'Угольная гавань'],['clash','Кубок огня'],[8,'Чёрный базальт'],['wonder','Горн титана'],['dock','Гулкая верфь'],[8,'Алый кратер'],
+ [9,'Яблоневый мыс'],['market','Летучий рынок'],[9,'Медовый луг'],['wonder','Четыре ветра'],[9,'Шелест трав'],['clash','Кубок неба'],
+ [10,'Солнечный форт'],['event','Мираж'],[10,'Медовый камень'],['clash','Кубок песков'],['wonder','Врата солнца'],[10,'Древний причал'],
+ [11,'Астра'],['wonder','Око небес'],[11,'Хвост кометы'],['market','Ночной торг'],['clash','Кубок звёзд'],[11,'Полярная звезда']
 ];
 export const BOARD=places.map(([tag,name],i)=>{
  if(typeof tag==='string')return {i,name,type:tag,g:-1,price:0,base:0};
  let j=places.slice(0,i).filter(p=>p[0]===tag).length;
- return {i,name,type:'port',g:tag,price:80+(tag>5?tag-4:tag)*14+j*10,base:14+(tag>5?tag-4:tag)*3+j*2}
+ const tier=tag>=8?[4,2,3,5][tag-8]:tag>5?tag-4:tag;
+ return {i,name,type:'port',g:tag,price:80+tier*14+j*10,base:14+tier*3+j*2}
 });
 export const PORTS=BOARD.filter(t=>t.g>=0);
-export const STOPS={start:['crown','Столица'],trial:['swords','Испытание'],market:['crate','Торговый порт'],event:['wave','Событие'],dock:['anchor','Верфь'],port:['house','Причал']};
+export const STOPS={wonder:['compass','Святилище'],clash:['trophy','Общий кубок'],start:['crown','Столица'],trial:['swords','Испытание'],market:['crate','Торговый порт'],event:['wave','Событие'],dock:['anchor','Верфь'],port:['house','Причал']};
 export const JOBS=[
  {name:'Купец',icon:'coin',desc:'Покупает каждый ящик на 3 дешевле и продаёт на 3 дороже.'},
  {name:'Зодчий',icon:'house',desc:'Тратит на 18 монет меньше при каждом улучшении причала.'},

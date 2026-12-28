@@ -1,3 +1,4 @@
+import {RELICS,shrine,discover,scatter,canUse,isGrand,validItems,stash} from './relics.js';
 import {BOARD,PORTS,GUILDS,EVENTS,MODES,WEATHERS,CHARTERS,SOLO,RACES,LAWS,TECH,CHAPTERS,JOBS,FLEETS,PROJECTS} from './data.js';
 import {recordBots,validReceipts} from './botlog.js';
 export const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n)),sum=a=>a.reduce((x,y)=>x+y,0);
@@ -16,7 +17,7 @@ export const cur=s=>s.p[s.active];
 export const capacity=p=>9+(p.job===4?2:0)+(p.tech[1]?4:0);
 export const maxWind=p=>p.tech[0]?7:5;
 export const routeMap=s=>BOARD.slice(0,s.tiles.length);
-export const districts=s=>GUILDS.slice(0,s.tiles.length===28?6:8);
+export const districts=s=>GUILDS.slice(0,isGrand(s)?12:s.tiles.length===28?6:8);
 export const ports=(s,p)=>PORTS.filter(t=>s.tiles[t.i]?.owner===p.id);
 export const count=(s,p,g)=>ports(s,p).filter(t=>t.g===g).length;
 export const complete=(s,p)=>districts(s).filter((_,g)=>count(s,p,g)===3).length;
@@ -84,6 +85,7 @@ function nextWeather(s){
  }
 }
 function begin(s){
+ if(isGrand(s))s.found=s.itemUsed=-1;
  s.phase='ready';s.dice=null;s.rerolled=false;s.ap=2;s.used=[];s.event=-1;s.signal=-1;s.auction=null;s.test=null;s.vote=null;s.report=null;
  let p=cur(s),r=ranking(s),aid=r[0].total-r[2].total>=18&&r[2].id===p.id;
  let cargo=(s.weather===8?1:0)+(p.job===4&&s.round%3===1?1:0);
@@ -99,12 +101,13 @@ export function createGame(names,jobs,mode=0,seed=Date.now(),options={}){
  const s={v:1,rules:2,aiLevel:options.tutorial?0:int(options.aiLevel,0,2)?options.aiLevel:1,tutorial:!!options.tutorial,festival:!options.calm,cups:[],projects:[],campaign:mode===0&&!options.tutorial,mode,round:1,seed:seed>>>0||1,initialSeed:seed>>>0||1,serial:0,time:0,turn:1,active:0,law:-1,weather:0,price:24,
    log:[],botLog:[],trace:[],decks:{},calm:!!options.calm,p:names.map((name,id)=>({id,bot:!!options.bots?.[id],name:String(name).trim().slice(0,20)||FLEETS[id],job:jobs[id],
     cash:mode===2?380:325,wind:2,cargo:3,debt:0,vp:0,pos:0,tech:[0,0,0,0],raided:false,sailed:0,delivered:0,stat:{laps:0,bids:0,builds:0,orders:0,wins:0,losses:0,rent:0,duels:0}})),
-   tiles:BOARD.slice(0,MODES[mode].stops).map(()=>({owner:-1,level:0,branch:0,safe:0})),orders:[],goals:[]};
+   tiles:BOARD.slice(0,!options.tutorial&&[28,36,60].includes(options.chartSize)?options.chartSize:MODES[mode].stops).map(()=>({owner:-1,level:0,branch:0,safe:0})),orders:[],goals:[]};
+ if(isGrand(s))scatter(s);
  for(let i=0;i<5;i++)s.goals.push({i:draw(s,'goals',CHARTERS.length),owner:-1});
  for(let i=0;i<4;i++){let o=order(s);if(i===0)o.g=-1;s.orders.push(o)}
  s.first=s.active=rnd(s,3);nextWeather(s);log(s,'Начало экспедиции · '+CHAPTERS[0]+'.',-1);begin(s);return s
 }
-export const lapIncome=s=>(s.tiles.length===36?105:83)+(s.weather===6?50:0)+(s.law===0?35:0);
+export const lapIncome=s=>(isGrand(s)?163:s.tiles.length===36?105:83)+(s.weather===6?50:0)+(s.law===0?35:0);
 export function patrol(s,n){
  const p=cur(s),fees=[];if(s.rules!==2||s.law===2||n<=1)return fees;
  for(let j=1;j<n;j++){
@@ -123,17 +126,27 @@ export function courses(s){
    if(n<1||w>p.wind)continue;
    if(!options.has(n)||options.get(n).wind>w||!k)options.set(n,{n,wind:w,i:(p.pos+n)%s.tiles.length,lap:p.pos+n>=s.tiles.length,offset:k,base:v})
  }
- return [...options.values()].map(o=>{const fees=patrol(s,o.n);return {...o,fees,fee:sum(fees.map(f=>f.price))}}).sort((a,b)=>a.n-b.n)
+ if(isGrand(s)){
+  // Ocean current and the astrolabe are independent options, even on doubles.
+  const n=a+b+5,wind=p.tech[0]?1:2
+  if(p.wind>=wind)options.set(n,{n,wind,i:(p.pos+n)%60,lap:p.pos+n>=60,offset:5,base:a+b,current:true})
+  if(s.itemUsed===3)for(let k=1;k<=12;k++)options.set(k,{n:k,wind:0,i:(p.pos+k)%60,lap:p.pos+k>=60,offset:0,base:k,charted:true})
+ }
+ return [...options.values()].map(o=>{const fees=s.itemUsed===3?[]:patrol(s,o.n);return {...o,fees,fee:sum(fees.map(f=>f.price))}}).sort((a,b)=>a.n-b.n)
 }
 export function slotTrial(s){return s.calm?[2,3,5][draw(s,'calm',3)]:draw(s,'trial',SOLO.length)}
 export const level=s=>clamp(Math.floor((chapter(s)-1)/2)+(s.mode===0?1:0),0,3);
 export const stageReward=(s,who=cur(s))=>({cash:40+(who.job===3?24:0)+(s.weather===7?30:0),vp:5+(who.tech[3]===2?2:0)+(s.weather===3?2:0)+(s.law===3?1:0),wind:who.job===3?2:1,loss:s.weather===7?25:15});
 export const canSail=(s,p)=>p.sailed<1+(p.tech[3]?1:0)&&p.wind>=1;
 function startTest(s,cause,type,ids){
- s.phase=cause==='race'||cause==='cup'?'race':'trial';s.test={cause,type,ids,level:level(s),seed:1+rnd(s,2147483645)}
+ s.phase=cause==='race'||cause==='cup'||cause==='clash'?'race':'trial';s.test={cause,type,ids,level:level(s),seed:1+rnd(s,2147483645)}
 }
 function arrive(s){
  s.phase='land';let p=cur(s),t=BOARD[p.pos],b=s.tiles[p.pos];
+ if(isGrand(s)){
+  const discovery=discover(s,p)
+  if(discovery)log(s,discovery+' · «'+t.name+'».')
+ }
  if(t.type==='event')s.event=draw(s,'events',EVENTS.length);
  if(t.type==='trial'||(b.owner>=0&&b.owner!==p.id))s.signal=slotTrial(s);
 }
@@ -168,6 +181,12 @@ function land(s,what){
   if(what==='raid'){
    expect(canRaid(s,p.pos));pay(p,0,0,2);p.raided=true;return startTest(s,'raid',s.calm?1:draw(s,'raid',3),[p.id,b.owner])
   }
+ }else if(t.type==='wonder'){
+  if(what==='left'){credit(p,0,0,0,3);return afterLand(s,stash(p,shrine(t.i))+' · святилище +3 славы.')}
+  expect(what==='right');credit(p,60,1,2);return afterLand(s,'Запасы хранителя · +60 монет, 1 груз и 2 ветра.')
+ }else if(t.type==='clash'){
+  if(what==='left')return startTest(s,'clash',s.calm?1:draw(s,'clash',RACES.length),[0,1,2])
+  expect(what==='right');credit(p,0,2,1);return afterLand(s,'Мирная стоянка · +2 груза и 1 ветер.')
  }else if(t.type==='trial'){
   if(what==='test')return startTest(s,'land',s.signal,[s.active]);
   expect(what==='skip');credit(p,0,1,1);return afterLand(s,'Безопасный путь · +1 груз и +1 ветер.')
@@ -199,7 +218,7 @@ function testDone(s,x){
   s.phase='ready';s.test=null
   return
  }
- if(cause==='race'||cause==='raid'||cause==='cup'){
+ if(cause==='race'||cause==='raid'||cause==='cup'||cause==='clash'){
   expect(Array.isArray(x.scores)&&x.scores.length===ids.length&&x.scores.every(n=>int(n,-1000,100000)));
   if(cause==='raid'){
    const t=BOARD[p.pos],enemy=s.p[ids[1]];
@@ -210,9 +229,10 @@ function testDone(s,x){
    enemy.stat.duels++;credit(enemy,0,0,0,3);
    return afterLand(s,'Оборона устояла. '+payRent(s))
   }
-  if(cause==='cup'){
+  if(cause==='cup'||cause==='clash'){
    const gift=cupAwards(x.scores);
    gift.forEach((v,i)=>credit(s.p[i],v.cash,0,0,v.vp));
+   if(cause==='clash')return afterLand(s,RACES[type].name+' · '+gift.map((g,i)=>s.p[i].name+' +'+g.vp+' славы').join(' · '))
    s.cups.push({round:s.round,type,scores:[...x.scores],cause});
    log(s,RACES[type].name+' · '+gift.map((g,i)=>s.p[i].name+' +'+g.vp+' славы').join(' · '),-1);
    s.test=null;s.active=(s.active+1)%3;s.turn++;s.round++;nextWeather(s);return begin(s)
@@ -403,6 +423,12 @@ function execute(s,x){
  let p=cur(s);
  switch(s.phase){
  case 'ready':case 'course':
+  if(x.type==='item'){
+   expect(canUse(s,x.j),'Реликвию можно применить раз за ход до отплытия.')
+   p.items[x.j]--;s.itemUsed=x.j;credit(p,...RELICS[x.j].gift)
+   log(s,'Использована реликвия «'+RELICS[x.j].name+'».')
+   return
+  }
   if(x.type==='friendly'){
    expect(s.phase==='ready'&&int(x.index,0,RACES.length-1)&&int(x.seed,1,2147483645))
    s.phase='race'
@@ -468,13 +494,13 @@ export function validateSave(s){
   expect(['ready','course','land','auction','manage','race','trial','vote','chapter','project','over'].includes(s.phase));
   expect(Array.isArray(s.p)&&s.p.length===3&&s.p.every((p,i)=>p.id===i&&typeof p.name==='string'&&p.name.length<=20&&int(p.pos,0,s.tiles.length-1)&&int(p.job,0,5)&&p.tech.length===4&&p.tech.every(n=>int(n,0,2))&&sum(p.tech)<=5&&int(p.cargo,0,capacity(p))&&int(p.wind,0,maxWind(p))&&[p.cash,p.debt,p.vp,p.sailed,...['laps','bids','builds','orders','wins','losses','rent','duels'].map(k=>p.stat[k])].every(k=>int(k,0,1e7))));
   expect(s.p.some(p=>!p.bot)&&s.p.every(p=>optionalFlag(p.bot)&&optionalFlag(p.raided)&&(p.delivered===undefined||int(p.delivered,0,200))));
-  expect(Array.isArray(s.tiles)&&[28,36].includes(s.tiles.length)&&s.tiles.every((b,i)=>int(b.owner,-1,2)&&int(b.level,0,4)&&int(b.branch,0,2)&&int(b.safe,0,999)&&((b.owner===-1&&b.level===0)||(BOARD[i].g>=0&&b.level>0&&b.owner>=0))));
+  expect(Array.isArray(s.tiles)&&[28,36,60].includes(s.tiles.length)&&validItems(s)&&s.tiles.every((b,i)=>int(b.owner,-1,2)&&int(b.level,0,4)&&int(b.branch,0,2)&&int(b.safe,0,999)&&((b.owner===-1&&b.level===0)||(BOARD[i].g>=0&&b.level>0&&b.owner>=0))));
   expect(Array.isArray(s.orders)&&s.orders.length===4&&s.orders.every(o=>int(o.qty,1,10)&&int(o.g,-1,districts(s).length-1)&&int(o.id,1,5000)&&int(o.cash,0,500)&&int(o.vp,0,30)&&int(o.due,0,100)));
   expect(Array.isArray(s.goals)&&s.goals.length===5&&s.goals.every(g=>int(g.owner,-1,2)&&int(g.i,0,CHARTERS.length-1)));
   expect(Array.isArray(s.log)&&s.log.length<=600&&s.log.every(l=>int(l.p,-1,2)&&typeof l.text==='string'&&int(l.r,1,36)));
   expect(validReceipts(s));
   expect(Array.isArray(s.trace)&&s.trace.length<=6&&s.trace.every(t=>Array.isArray(t)&&t.length===3&&t.every(o=>int(o.id,0,2)&&int(o.total,-1e7,1e7))));
-  expect(s.decks&&Object.entries(s.decks).every(([k,d])=>Array.isArray(d)&&d.length<=32&&d.every(i=>int(i,0,({cup:RACES.length,laws:8,raid:3,goals:8,events:16,weather:10,trial:6,calm:3}[k]||0)-1))));
+  expect(s.decks&&Object.entries(s.decks).every(([k,d])=>Array.isArray(d)&&d.length<=32&&d.every(i=>int(i,0,({cup:RACES.length,clash:RACES.length,laws:8,raid:3,goals:8,events:16,weather:10,trial:6,calm:3}[k]||0)-1))));
   expect(int(s.time,0,1e9)&&Array.isArray(s.used)&&s.used.every(i=>typeof i==='string')&&typeof s.info==='string');
   if(s.phase==='course')expect(s.dice?.length===2&&s.dice.every(n=>int(n,1,6)));
   if(['land','auction','trial','manage'].includes(s.phase))expect(int(s.expedition,0,SOLO.length-1));
@@ -482,8 +508,8 @@ export function validateSave(s){
   if(s.phase==='land'&&(stop.type==='trial'||dock.owner!==-1&&dock.owner!==s.active))expect(int(s.signal,0,SOLO.length-1));
   if(s.phase==='land'&&BOARD[cur(s).pos].type==='event')expect(int(s.event,0,15));
   if(s.phase==='auction')expect(int(s.auction?.at,0,2)&&int(s.auction.top,-1,2)&&int(s.auction.price,0,1e7)&&s.auction.i===cur(s).pos&&stop.g>=0&&dock.owner===-1&&s.auction.at!==s.auction.top&&Array.isArray(s.auction.passes)&&s.auction.passes.length<=2&&s.auction.passes.every(i=>int(i,0,2)&&i!==s.auction.at)&&s.p[s.auction.at].cash>=s.auction.price+5&&(s.auction.top<0||s.p[s.auction.top].cash>=s.auction.price));
-  if(['trial','race'].includes(s.phase))expect(['risk','raid','race','cup','expedition','land','friendly'].includes(s.test?.cause)&&int(s.test.type,0,s.test.ids.length>1?RACES.length-1:5)&&int(s.test.level,0,3)&&int(s.test.seed,1,2147483645)&&s.test.ids.length>0&&s.test.ids.length<=3&&s.test.ids.every(i=>int(i,0,2)));
-  if(s.phase==='race')expect(s.test.ids.join()==='0,1,2'&&(s.test.cause==='friendly'||s.turn%3===0&&(s.test.cause==='race'||s.test.cause==='cup'&&s.festival&&s.round<MODES[s.mode].rounds)));
+  if(['trial','race'].includes(s.phase))expect(['risk','raid','race','cup','expedition','land','friendly','clash'].includes(s.test?.cause)&&int(s.test.type,0,s.test.ids.length>1?RACES.length-1:5)&&int(s.test.level,0,3)&&int(s.test.seed,1,2147483645)&&s.test.ids.length>0&&s.test.ids.length<=3&&s.test.ids.every(i=>int(i,0,2)));
+  if(s.phase==='race')expect(s.test.ids.join()==='0,1,2'&&(s.test.cause==='friendly'||s.test.cause==='clash'&&BOARD[cur(s).pos].type==='clash'||s.turn%3===0&&(s.test.cause==='race'||s.test.cause==='cup'&&s.festival&&s.round<MODES[s.mode].rounds)));
   if(s.phase==='trial'){
    const t=s.test;
    expect(t.ids[0]===s.active&&['raid','land','risk','expedition'].includes(t.cause));

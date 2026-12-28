@@ -1,3 +1,4 @@
+import {RELICS,findAt,shrine} from './relics.js';
 import * as E from './engine.js';
 import {ic} from './icons.js';
 import {player,esc,btn,row,ib,chip,gold,wind,star,box,dt,cost,section,panel,line,helpLink,tileInfo} from './ui.js';
@@ -12,21 +13,27 @@ const area=g=>g===-1?'Любая точка':GUILDS[g].name;
 const toolbar=(s,id)=>s.phase!=='manage'?'Приказы доступны после прибытия.':!s.ap?'Все приказы уже отданы.':s.used.includes(id)?'В этом ходу приказ уже отдан.':'Доступно приказов · '+s.ap;
 const lvl=(b)=>['Свободен','Пристань','Склад',b.branch===1?'Таможня':'Фактория','Форт'][b.level];
 const typeDescr={
+ wonder:'Здесь можно взять реликвию со славой или пополнить запасы корабля.',
+ clash:'По желанию открой всем троим дополнительную арену. Награду получают все, дальше твой ход продолжается.',
  market:'При посещении получишь товар или монеты. Обмен каждого ящика на бирже здесь на 3 монеты выгоднее.',
  start:'При проходе через столицу начисляется аванс. Если остановишься прямо здесь, получишь ещё одну награду и сможешь сдать любой заказ.',
  dock:'Даёт припасы или деньги. В этом ходу улучшить корабль можно со скидкой в 30 монет.',
  trial:'Выбирай между личным испытанием и небольшим безопасным запасом. Перед стартом увидишь правила и награду.',
  event:'Получи случайное событие. Выбери один из двух исходов, учитывая ресурсы команды.'
 };
+function cacheNote(s,i){
+ const j=findAt(s,i),r=RELICS[j>=0?j:BOARD[i].type==='wonder'?shrine(i):-1]
+ return r?'<div class="gridRelic"><b>'+ic(r.icon,17)+(j>=0?' Тайник · ':' ')+r.name+'</b><p>'+r.desc+'</p></div>':''
+}
 export function hoverInfo(s,i){
  const t=BOARD[i],b=s.tiles[i],o=s.phase==='course'?E.courses(s).find(l=>l.i===i):null;
- return '<b>'+i+' · '+t.name+'</b>'+tileInfo(s,i)+
+ return '<b>'+i+' · '+t.name+'</b>'+tileInfo(s,i)+cacheNote(s,i)+
   (t.g<0?'<small>'+typeDescr[t.type]+'</small>':b.owner<0?line('Купить',gold(E.cardPrice(s,i)))+line('Пошлина от',gold(t.base)):line('Владелец',player(s.p[b.owner]))+line(lvl(b)+' · '+b.level,gold(E.rent(s,i))))+
   (o?row(chip('Курс +'+o.n)+(o.wind?wind(o.wind):'')+(o.fee?chip('За путь −'+o.fee):'')+(o.lap?chip('Полный круг'):'')):'')
 }
 export function tilePage(s,i){
  const t=BOARD[i],b=s.tiles[i],p=E.cur(s),route=s.phase==='course'?E.courses(s).find(l=>l.i===i):null,owner=s.p[b.owner];
- let body=tileInfo(s,i),end=btn('close','Закрыть','','dark');
+ let body=tileInfo(s,i)+cacheNote(s,i),end=btn('close','Закрыть','','dark');
  if(t.g<0)body+=inline(typeDescr[t.type]);
  else{
   const c=E.upgradeCost(s,i);
@@ -48,7 +55,7 @@ export function tilePage(s,i){
  }
  if(route?.fee)body+=section('Патруль за проход',route.fees.map(f=>line(GUILDS[f.g].name,player(s.p[f.owner])+' '+gold(f.price))).join(''));
  if(route&&!p.bot)end+=btn('move:'+route.n,'Плыть сюда +'+route.n+(route.wind?wind(route.wind):''),'ship','primary');
- return panel(i+' · '+t.name,body,'',end,STOPS[t.type][0])
+ return panel(i+' · '+t.name,body,'',ib('locate:'+i,'eye','Рассмотреть в 3D','dark')+end,STOPS[t.type][0])
 }
 export function portfolio(s){
  const p=E.cur(s),own=E.ports(s,p);
@@ -210,5 +217,5 @@ export function atlasPage(s){
    section('Особые точки',line(ic('swords',16)+' Вызов','Испытание или припасы')+line(ic('crown',16)+' Старт','За круг +'+E.lapIncome(s)+' монет')+line(ic('wave',16)+' Событие','Выбор из двух исходов')+line(ic('anchor',16)+' Верфь','Скидка на корабль')+line(ic('crate',16)+' Торг','Выгодный курс биржи')))+
   '<div class="atlasgrid">'+E.districts(s).map((g,i)=>section('<span style="color:'+g.hue+'">'+g.name+'</span>',E.routeMap(s).filter(q=>q.g===i).map(place).join(''))).join('')+'</div>'+
   note('Собери два причала с одинаковой крышей для платы за проход. Три дадут ещё 11 очков. Цвет флага показывает владельца. Список цен доступен каждому.'),
-  'wide',btn('rules:1','Навигация','book','dark')+btn('close','К игре','back','primary'),'compass')
+  'wide',btn('atlas','Морская карта','compass','dark')+btn('rules:1','Навигация','book','dark')+btn('close','К игре','back','primary'),'compass')
 }

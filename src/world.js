@@ -1,3 +1,4 @@
+import {clipOcean} from './ocean.js';
 import * as T from 'three';
 import {PI,TAU,S,C,clamp,Kit,tree,island,ship,lit,randgen} from './art.js';
 
@@ -25,15 +26,20 @@ function waterMesh(){
  const tex=new T.DataTexture(buf,size,size);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.minFilter=T.LinearFilter;tex.magFilter=T.LinearFilter;tex.needsUpdate=true;
  const sea=new T.Mesh(new T.PlaneGeometry(224,224,182,182),new T.ShaderMaterial({uniforms:{sea:{value:tex},tm:{value:0},storm:{value:0},night:{value:0},race:{value:0},atlas:{value:0},shore:{value:tex},shoreSpan:{value:1}},vertexShader,fragmentShader}));sea.rotation.x=-PI/2;return sea
 }
-export function haze(col,opacity=.56,style='soft'){
+let softMap;
+function softDisc(){
+ if(softMap)return softMap;
  let canvas=document.createElement("canvas");canvas.width=canvas.height=128;
  const ctx=canvas.getContext("2d"),gr=ctx.createRadialGradient(64,64,1,64,64,64);
  gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.24,'rgba(255,255,255,.52)');gr.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=gr;ctx.fillRect(0,0,128,128);
- const map=new T.CanvasTexture(canvas);return new T.Sprite(new T.SpriteMaterial({map,color:col,opacity,transparent:true,blending:style==='soft'?T.AdditiveBlending:T.NormalBlending,depthWrite:false}))
+ softMap=new T.CanvasTexture(canvas);softMap.userData.shared=true;return softMap
+}
+export function haze(col,opacity=.56,style='soft'){
+ const map=softDisc();return new T.Sprite(new T.SpriteMaterial({map,color:col,opacity,transparent:true,blending:style==='soft'?T.AdditiveBlending:T.NormalBlending,depthWrite:false}))
 }
 export function shadow(w,h,opacity=.46,color=0x022139){
- const v=haze(color,opacity,'normal');
- const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:v.material.map,color,transparent:true,opacity,depthWrite:false}));
+ const map=softDisc();
+ const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,color,transparent:true,opacity,depthWrite:false}));
  mesh.rotation.x=-PI/2;mesh.position.y=.087;return mesh
 }
 export class World{
@@ -47,7 +53,7 @@ export class World{
   const sun=this.sun=new T.DirectionalLight(0xffecd4,2.56);sun.position.set(-11,20,10);sun.castShadow=true;
   sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:1,far:69});sun.shadow.normalBias=.027;sun.shadow.bias=-.0002;scene.add(sun);
   const rim=new T.DirectionalLight(0xaceeff,.91);rim.position.set(6,5,-12);scene.add(rim);
-  this.water=waterMesh();scene.add(this.water);
+  this.water=waterMesh();this.clipSea=clipOcean(this.water);scene.add(this.water);
   this.core=new T.Group();scene.add(this.core);
   this.town=island();this.core.add(this.town);this.core.add(shadow(15,9,.72));
   const beam=this.beam=haze(0xffbb47,.87);beam.scale.setScalar(2.75);beam.position.set(-1.04,6.476,-.277);this.core.add(beam);
@@ -97,11 +103,15 @@ export class World{
  }
  draw(dt){
   this.time+=dt;const tm=this.time;
-  this.position();this.water.material.uniforms.atlas.value=this.mode==='board'?1:0;this.water.material.uniforms.race.value=this.mode==='trial'?1:0;this.water.material.uniforms.tm.value=tm;this.foam.visible=this.mode!=='board';this.foam.position.x=.42*S(tm*.42);this.foam.position.z=.234*S(tm*.713);
+  if(this.mode==='home'||this.moving)this.position();
+  this.clipSea(this.camera);
+  this.water.material.uniforms.atlas.value=this.mode==='board'?1:0;this.water.material.uniforms.race.value=this.mode==='trial'?1:0;this.water.material.uniforms.tm.value=tm;this.foam.visible=this.mode!=='board';this.foam.position.x=.42*S(tm*.42);this.foam.position.z=.234*S(tm*.713);
+  if(this.mode==='home'){
   this.town.userData.rotor.rotation.z=tm*-.823;this.beam.material.opacity=.832+.144*C(tm*1.84);
   for(const [i,{s,g,x,z}] of this.boats.entries()){
    g.position.x=x+.227*S(i*1.233+tm*.245);g.position.z=z+.285*C(i*1.67+tm*.333);
    s.position.y=.028+.062*C(i*1.5+tm*1.324);s.rotation.x=.066*S(tm*.982+i);s.rotation.z=.034*S(tm*1.38+2*i)
+  }
   }
   for(const [i,b] of this.birds.entries()){
    b.visible=this.mode!=='trial';if(!b.visible)continue;

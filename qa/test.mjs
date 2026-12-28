@@ -43,7 +43,7 @@ function rules(){
  const legacy=create();for(const k of ['cups','festival','aiLevel','lastRace','campaign','projects','tutorial'])delete legacy[k];legacy.p.forEach(p=>delete p.bot);ok(E.validateSave(legacy))
 }
 function maps(){
- for(const n of [28,36]){
+ for(const n of [28,36,60]){
   const t=chart(n),curves=fairways(t);eq(curves.length,n);
   let length=0,min=Infinity;
   for(let [i,c] of curves.entries()){
@@ -111,10 +111,10 @@ function arenas(){
 function campaigns(){
  const count=Number(process.argv[2])||6;let games=0,actions=0,live=0,played=new Set();
  for(let game=0;game<count;game++)for(let mode=0;mode<3;mode++)for(let calm of [false,true]){
-  const opt={calm,bots:[false,true,true],aiLevel:game%3};
+  const opt={calm,chartSize:Number(process.argv[3])||undefined,bots:[false,true,true],aiLevel:game%3};
   let s=E.createGame(FLEETS,[0,2,3].map(x=>(x+game)%6),mode,182+game*865317,opt);
   const initial=s,cmds=[];
-  const record=game===1&&mode===0&&!calm;
+  const record=!opt.chartSize&&game===1&&mode===0&&!calm;
   while(s.phase!=='over'){
    if(!E.validateSave(s))throw Error('Rejected '+[game,mode,calm,s.phase,s.turn]);
    if(actions%11===0)s=JSON.parse(JSON.stringify(s));

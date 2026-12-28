@@ -54,13 +54,13 @@ export class Challenge{
   if(!market){
    const b=stageReward(s),p=cur(s);
    if(cause==='friendly')description='Товарищеская игра втроём. После финиша вернёмся на карту. Ход, деньги и слава останутся у капитанов.'
-   else if(cause==='cup')description='За места дают 4 / 2 / 1 славы и 25 / 15 / 8 монет. При общей ничьей все получают вторую награду.';
+   else if(cause==='cup'||cause==='clash')description='За места дают 4 / 2 / 1 славы и 25 / 15 / 8 монет. При общей ничьей все получают вторую награду.';
    else if(cause==='race')description='Награды за места · '+star(12)+' '+star(7)+' '+star(3)+'. При полном равенстве все получают по 6 славы.';
    else if(cause==='raid')description='Победи в дуэли и выкупи причал за '+gold(purchasePrice(s,p.pos))+'. Ничья в пользу защитника. При поражении уплатишь обычную пошлину.';
    else if(cause==='risk')description='Победа снизит платёж до '+gold(Math.ceil(rent(s,p.pos)*.25))+'. Поражение увеличит его до '+gold(Math.ceil(rent(s,p.pos)*1.5))+'.';
    else description='Победа · '+gold(b.cash)+' '+star(b.vp)+' '+wind(b.wind)+' &nbsp; Поражение · '+gold(-b.loss)
   }
-  return '<div class="scrim"><section class="panel testintro"><div class="scroll"><div class="testcrest">'+ic(d.icon,45)+'</div><div class="overline center">'+(this.league?'Кубок архипелага':market?'Тренировка':cause==='raid'?'Абордаж':cause==='race'?'Финал главы':cause==='friendly'?'Общая арена':cause==='cup'?'Арена раунда':'Личное испытание')+' · '+['Лёгкое','Сложное','Мастер','Легенда'][this.t.level]+'</div><h2>'+d.name+'</h2><p>'+d.desc+'</p><div class="sheet">'+instructions(this.t,this.mode,s)+'</div>'+
+  return '<div class="scrim"><section class="panel testintro"><div class="scroll"><div class="testcrest">'+ic(d.icon,45)+'</div><div class="overline center">'+(this.league?'Кубок архипелага':market?'Тренировка':cause==='raid'?'Абордаж':cause==='race'?'Финал главы':cause==='friendly'?'Общая арена':cause==='clash'?'Кубок острова':cause==='cup'?'Арена раунда':'Личное испытание')+' · '+['Лёгкое','Сложное','Мастер','Легенда'][this.t.level]+'</div><h2>'+d.name+'</h2><p>'+d.desc+'</p><div class="sheet">'+instructions(this.t,this.mode,s)+'</div>'+
    (this.mode==='action'?'<small>Первые четыре клавиши — движение. Последняя — '+d.verb.toLowerCase()+'.</small>':'')+row(this.captains.map((p,j)=>'<div class="keyinfo">'+player(p)+'<div>'+this.keys(j)+'</div></div>').join(''),'center wrap')+
    '<p class="stakes">'+description+'</p>'+
    row(btn('ch:quit',market?'Назад':'Отказаться','','link')+btn('ch:start','Начать','play','primary big grow'),'wrap')+'</div></section></div>'
@@ -273,7 +273,7 @@ export class Challenge{
  confirmQuit(){
   if(this.practice){this.end(null);return}
   if(this.phase==='live')this.paused=true;
-  this.holder.insertAdjacentHTML('beforeend','<div id="quitLayer" class="scrim"><div class="panel narrow"><div class="scroll"><h2>Отказаться?</h2><p>'+(this.t.cause==='friendly'?'Вернуться на карту без наград?':this.t.cause==='cup'?'Все получат 2 славы и 15 монет.':this.t.cause==='race'?'Все получат по 6 славы. Пропускайте только с согласия троих.':this.t.cause==='raid'?'Оборона победит. Пошлину придётся заплатить.':'Отказ считается поражением.')+'</p>'+row(btn('ch:cancel','Вернуться','','primary grow')+btn('ch:giveup','Отказаться','','warn grow'))+'</div></div></div>')
+  this.holder.insertAdjacentHTML('beforeend','<div id="quitLayer" class="scrim"><div class="panel narrow"><div class="scroll"><h2>Отказаться?</h2><p>'+(this.t.cause==='friendly'?'Вернуться на карту без наград?':['cup','clash'].includes(this.t.cause)?'Все получат 2 славы и 15 монет.':this.t.cause==='race'?'Все получат по 6 славы. Пропускайте только с согласия троих.':this.t.cause==='raid'?'Оборона победит. Пошлину придётся заплатить.':'Отказ считается поражением.')+'</p>'+row(btn('ch:cancel','Вернуться','','primary grow')+btn('ch:giveup','Отказаться','','warn grow'))+'</div></div></div>')
  }
  action(a,n,v){
   if($('#quitLayer')){
@@ -335,7 +335,7 @@ export class Challenge{
   this.final={type:'done',seed:this.t.seed,won,scores:this.pts};
   const multi=this.multi,score=this.mode==='road'||this.mode==='shots';
   const title=multi?this.t.cause==='raid'?(this.pts[0]>this.pts[1]?'Абордаж удался':'Оборона устояла'):'Итоги состязания':won?'Испытание пройдено':'Испытание не пройдено';
-  const awards=this.league||this.t.cause==='cup'?cupAwards(this.pts):!this.practice&&this.t.cause==='race'?chapterAwards(this.pts):null;
+  const awards=this.league||this.t.cause==='cup'||this.t.cause==='clash'?cupAwards(this.pts):!this.practice&&this.t.cause==='race'?chapterAwards(this.pts):null;
   const order=this.captains.map((p,i)=>({p,i,value:this.pts[i]})).sort((a,b)=>b.value-a.value);
   const rows=order.map(({p,i,value})=>{
    const rank=1+this.pts.filter(x=>x>value).length;

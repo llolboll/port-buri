@@ -459,3 +459,72 @@ button[data-locked].primary:disabled .i{color:inherit}
 #netBox:has(#roomLink){width:min(535px,95vw)}
 #netBox:has(#roomLink) button{padding-inline:11px}
 @media(max-height:760px){#netBox:has(#roomLink){padding:20px 24px}#netBox:has(#roomLink) h2{margin:5px 0}}
+
+.chooseChart,.chooseChart>span,.treasure{display:flex;align-items:center;gap:.55rem}
+.chooseChart{justify-content:center;flex-wrap:wrap;margin:.1rem auto .5rem}
+.chooseChart .btn{min-height:2.1rem;font-size:.94rem;padding:.38rem .9rem}
+.chooseChart>span{font-weight:750;color:#c2dfe8;margin-right:.65rem}
+.treasure{color:#ffe28c;padding:.52rem .6rem;border-radius:.65rem;background:#74420e55;border:1px solid #edbc573a;font-weight:650;font-size:.87rem}
+.itemlist{display:grid;gap:.35rem}
+.itemlist .btn.relic{color:#ffe393;text-align:left;justify-content:flex-start;padding:.51rem .58rem}
+.itemlist small{display:block;color:#aacfd6;line-height:1.22}
+.hasCache{color:inherit}
+.haven.hascache .seltag:before{content:'✦';display:grid;place-items:center;position:absolute;z-index:3;top:-.56rem;left:-.57rem;color:#583011;background:#ffd361;border:1px solid #fff4bc;border-radius:50%;width:1.12rem;height:1.12rem;font-size:.86rem;text-shadow:none;box-shadow:0 2px 6px #001c3f91}
+@media(max-height:730px){.chooseChart{margin:0 auto}.chooseChart .btn{padding:.3rem .9rem;min-height:1.96rem}}
+#maplabels:not(.distant) .landmark .seltag{bottom:134%}
+.chooseChart{margin-top:.7rem; margin-bottom:.1rem}
+@media(max-height:730px){.chooseChart{margin-top:.35rem}}
+
+/* Navigation chart. Place points in the same coordinate system as the 3D board. */
+.panel.nautical{width:min(1160px,97vw,158vh);max-height:99%}
+.panel.nautical>header,.panel.nautical footer{padding:.69rem 1.15rem}
+.panel.nautical .scroll{padding:.7rem 1.14rem .92rem;gap:.72rem}
+.gridBar,.chartBody,.relicStrip,.gridButtons{display:flex;align-items:center;gap:.62rem}
+.chartBody{align-items:stretch}
+.gridBar .btn,.gridBar select,.nautical footer .btn{font-size:.91rem;padding:.54em .75em;min-height:2.26rem}
+.gridBar select{margin-left:auto;width:auto;min-width:0;max-width:19rem}
+.oceanGrid{flex:1;align-self:center;position:relative;isolation:isolate;border-radius:1rem;background:linear-gradient(to bottom,#8dd5f10b 1px,transparent 1px) 0 0/100% 10%,linear-gradient(to right,#8dd5f10b 1px,transparent 1px) 0 0/6.25% 100%,radial-gradient(ellipse at 38% 58%,#135665,#0c3949 55%,#062533);border:1px solid #70c4b03d;box-shadow:inset 0 0 2.45rem #00162099;container-type:inline-size}
+.oceanGrid>svg{display:block;width:100%;height:auto;overflow:visible}
+.oceanGrid .litWay,.oceanGrid .faintWay{stroke:#94d8d2;stroke-width:1.55;stroke-dasharray:3 4;fill:none;opacity:.68}
+.oceanGrid .dir{stroke:none;fill:#9eeadf}
+.oceanGrid .litWay{stroke:#ffc864;stroke-width:2.85;opacity:1;stroke-dasharray:0}
+.oceanGrid .litWay .dir{fill:#fff0af}
+.gridNote,.gridCount{position:absolute;color:#94c7c9;font-weight:700;letter-spacing:.07em;font-size:clamp(10px,1.35cqw,15px);pointer-events:none}
+.gridNote{top:2%;right:2.3%}.gridCount{left:2.2%;bottom:2%}
+.mapPin{display:grid;place-items:center;position:absolute;transform:translate(-50%,-50%);border:0;outline:0;background:none;color:var(--tone);font-size:clamp(10px,1.61cqw,16px);width:4.22cqw;height:4.22cqw;padding:0;cursor:pointer;line-height:1}
+.mapPin b{display:grid;place-items:center;width:3.58cqw;height:3.58cqw;border:1.6px solid currentColor;border-radius:50%;background:#092231;box-shadow:0 2px 6px #001a2e8a;letter-spacing:-.02em}
+.mapPin.basePin b{border-radius:29%;background:#534437;color:#ffdd9b}
+.mapPin.possible b,.mapPin:hover b,.mapPin:focus-visible b{color:#102431;background:#ffd574;border-color:#fff1b7}
+.mapPin.picked{z-index:3;opacity:1}
+.mapPin.picked b{color:#1e1b14;background:#ffcd52;outline:2px solid #ffd876;outline-offset:3px;box-shadow:0 0 23px #ffc55aab}
+.mapPin.faded:not(.picked):not(:hover):not(:focus-visible){opacity:.25}
+.fleetPins{position:absolute;z-index:1;top:86%;display:flex;justify-content:center;gap:1px}
+.fleetPins i{display:grid;place-items:center;width:1.97cqw;height:1.97cqw;border-radius:50%;background:var(--fleet);color:#082137;box-shadow:0 0 0 1px #0e2338;font-weight:900;font-size:.81em;font-style:normal}
+.glint{position:absolute;right:-.4cqw;top:-.48cqw;color:#ffda69;font-size:1.36em;text-shadow:0 1px 5px #160b0a,0 0 9px #ffbf3d}
+.seaInfo{display:flex;flex-direction:column;gap:.59rem;align-self:stretch;min-width:0;width:25%;background:linear-gradient(180deg,#1b4554,#0e283b);border:1px solid #d5faff24;padding:1rem 1.12rem;border-radius:1rem}
+.seaInfo>.row:first-child{border-bottom:1px solid #d0f0f426;padding-bottom:.3rem;color:#c0dadd}
+.seaInfo .quiet{--act:1.89rem}
+.seaInfo>small,.gridRelic b,.gridDistance{display:flex;align-items:center;gap:.45rem}
+.seaInfo>small{font-size:.94rem;color:var(--tone);font-weight:750;margin-top:.3rem}
+.seaInfo h2{font-size:1.53rem}
+.seaInfo p,.gridRelic p{font-size:.91rem;line-height:1.33;margin:0}
+.gridDistance{color:var(--tone);font-size:.94rem;justify-content:space-between;margin-bottom:.3rem}
+.gridRelic{background:#ffbf410b;border:1px solid #ffcf553b;padding:.61rem .69rem;border-radius:.73rem;font-size:.9rem}
+.gridRelic b{color:#ffdc76;margin-bottom:.26rem}
+.gridButtons{margin-top:auto;flex-direction:column;justify-content:end;gap:.29rem}
+.gridButtons .btn{min-height:2.26rem;font-size:.94rem;padding:.51em .59em}
+.relicStrip button{flex:1;display:flex;gap:.68rem;align-items:center;min-width:0;background:#ffffff06;color:var(--tone);text-align:left;padding:.64rem .87rem;border:1px solid #d6fdfa24;border-radius:.7rem;font-size:.88rem;cursor:pointer}
+.relicStrip button:hover,.relicStrip button:focus-visible{background:#ffffff12;border-color:var(--tone)}
+.relicStrip small{display:block;font-size:.82rem;color:#b9d1da;margin-top:.15rem}
+@media(max-height:800px){
+ .panel.nautical{width:min(1110px,94vw,148vh)}
+ .panel.nautical .scroll{padding:.59rem .9rem;gap:.61rem}
+ .seaInfo{gap:.43rem;padding:.74rem .9rem;width:26%}
+ .nautical>header h2{font-size:1.46rem}
+ .relicStrip button{padding:.5rem .76rem}
+ .gridBar .btn,.gridBar select,.nautical footer .btn{padding:.45rem .61rem;font-size:.9rem;min-height:2rem}
+}
+@media(max-width:940px){.gridBar{flex-wrap:wrap}.chartBody{flex-direction:column}.oceanGrid,.seaInfo{width:100%}.relicStrip{display:grid;grid-template-columns:1fr 1fr}.gridButtons{flex-direction:row}}
+.oceanGrid>svg{overflow:hidden;border-radius:inherit;pointer-events:none}
+.nautical .dialogTurn{margin:.2rem 1rem}
+.gridBar select{font-weight:650}

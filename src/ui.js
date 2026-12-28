@@ -1,3 +1,4 @@
+import {RELICS,findAt,isGrand,shrine} from './relics.js';
 import {ic,emblem} from './icons.js';
 import {BOARD,COLORS,JOBS,LAWS,EVENTS,GUILDS,CHAPTERS,MODES,WEATHERS,STOPS,SOLO,RACES,TECH,FLEETS,CHARTERS} from './data.js';
 import * as E from './engine.js';
@@ -30,7 +31,7 @@ export function titleScreen(has,s,settings){
   row(btn('saves','Сохранения','save','link')+btn('settings','Настройки','toggle','link'),'center')+'</div></div>'+
   row(ib('sound',settings.sound?'volume':'mute','Звук')+ib('fs','fullscreen','На весь экран'),'tr')+
   row(ic('users',17)+'<span>1–3 игрока за одним экраном или по сети</span>','bl')+
-  '<span class="version">2.7</span></div>'
+  '<span class="version">2.8</span></div>'
 }
 export function setup(pref){
  const mode=MODES[pref.mode];
@@ -40,7 +41,8 @@ export function setup(pref){
     const role=pref.jobs[i],job=JOBS[role];
     return '<div class="captainchoice" style="--pc:'+COLORS[i]+'"><div class="medal">'+ic(job.icon,33)+'</div>'+btn('bot:'+i,pref.bots[i]?'Бот':'Игрок',pref.bots[i]?'wheel':'users',pref.bots[i]?'primary botpick':'dark botpick')+'<label>Капитан '+(i+1)+'<input autocomplete="off" maxlength="20" class="username" data-name="'+i+'" placeholder="'+FLEETS[i]+'" value="'+esc(name)+'"></label>'+
      row(ib('job:'+i+':-1','left','Предыдущая роль','quiet')+'<b>'+job.name+'</b>'+ib('job:'+i+':1','right','Следующая роль','quiet'),'between job')+'<p>'+job.desc+'</p></div>'
-  }).join('')+'</div><div class="grid3 modes">'+MODES.map((m,i)=>btn('mode:'+i,'<b>'+m.title+'</b><small>'+m.rounds+' раундов · '+m.time+' · '+m.stops+' островов'+'</small>',i===pref.mode?'check':'','mode '+(i===pref.mode?'sel':''))).join('')+'</div>'+
+  }).join('')+'</div><div class="grid3 modes">'+MODES.map((m,i)=>btn('mode:'+i,'<b>'+m.title+'</b><small>'+m.rounds+' раундов · '+m.time+' · '+m.level+'</small>',i===pref.mode?'check':'','mode '+(i===pref.mode?'sel':''))).join('')+'</div>'+
+  '<div class="chooseChart"><span>'+ic('compass',19)+' Архипелаг</span>'+[28,36,60].map((n,i)=>btn('chartSize:'+n,['Малый · 28','Классика · 36','Дальние моря · 60'][i],pref.chartSize===n?'check':'',pref.chartSize===n?'primary':'dark')).join('')+'</div>'+
   row('<label class="inline"><input type="checkbox" id="calm" '+(pref.calm?'checked':'')+'> Упор на головоломки</label><span class="grow"></span><small>'+mode.level+' · 6 глав</small>'+btn('start','Начать игру','ship','primary big'),'wrap setupfoot')+
   '<p class="note">'+(pref.calm?'В одиночных испытаниях будут только задачи без таймера. Общие состязания — на меткость.':'После каждого раунда все трое играют на одной арене. Кнопки «Игрок» и «Бот» меняют управление.')+'</p></div></div>'
 }
@@ -91,14 +93,16 @@ function manageTip(s,p){
 function routeRow(s,o){
  const p=E.cur(s),t=BOARD[o.i],b=s.tiles[o.i],col=b.owner>=0?COLORS[b.owner]:GUILDS[t.g]?.hue||'#ffe4a5';
  const v=E.stageReward(s);
- let hint=({trial:'Испытание',event:'Выбор события',market:'Торг или груз',dock:'Скидка на корабль',start:'Награда столицы'})[t.type]||'';
+ let hint=({wonder:'Выбор реликвии',clash:'Арена на троих',trial:'Испытание',event:'Выбор события',market:'Торг или груз',dock:'Скидка на корабль',start:'Награда столицы'})[t.type]||'';
  let take=t.type==='trial'?star('+'+v.vp):t.type==='market'?box('+3'):t.type==='dock'?gold('−30'):t.type==='start'?gold('+55'):ic(STOPS[t.type][0],18);
  if(t.g>=0){
   if(b.owner<0){hint='Можно купить';take=gold(E.cardPrice(s,o.i))}
   else if(b.owner===p.id){hint='Твой доход';take=gold('+'+(24+12*b.level))}
   else{hint='Пошлина';take=gold('−'+E.rent(s,o.i))}
  }
- let extra=(o.fee?' · путь −'+o.fee:'')+(o.lap?' · круг +'+E.lapIncome(s):'');
+ const j=findAt(s,o.i)
+ if(j>=0)hint='✦ '+RELICS[j].name
+ let extra=(o.current?' · течение':'')+(o.fee?' · путь −'+o.fee:'')+(o.lap?' · круг +'+E.lapIncome(s):'');
  return '<button data-act="move:'+o.n+'" data-route="'+o.i+'" style="--gc:'+col+'" class="route '+(!o.offset?'standard':'')+'"><b>+'+o.n+'</b><span class="grow"><b>'+t.name+'</b><small>'+hint+extra+'</small></span>'+(o.wind?wind(o.wind):'')+take+'</button>'
 }
 function die(n){return '<span class="die face'+n+'">'+Array.from({length:9},(_,i)=>'<i class="'+([[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]][n]?.includes(i)?'dot':'')+'"></i>').join('')+'</span>'}
@@ -127,6 +131,11 @@ export function offer(s){
  }else if(t.type==='trial'){
   const r=E.stageReward(s);title=SOLO[s.signal].name;icon=SOLO[s.signal].icon;
   body='<p>'+SOLO[s.signal].desc+'</p>'+line('Победа',gold(r.cash)+star(r.vp)+wind(r.wind))+line('Ошибка',gold(-r.loss))+lbtn('test','Принять вызов',ic('swords',18),'primary')+lbtn('skip','Взять припасы',box(1)+wind(1))
+ }else if(t.type==='wonder'){
+  const r=RELICS[shrine(t.i)]
+  body='<p><b>'+r.name+'</b> · '+r.desc+'</p>'+lbtn('left','Забрать реликвию',star(3),'primary')+lbtn('right','Запасы',gold(60)+box(1)+wind(2))
+ }else if(t.type==='clash'){
+  body='<p>Вызови обоих соперников на общую арену. За места дают 4 / 2 / 1 славы и 25 / 15 / 8 монет. После матча ты продолжаешь ход.</p>'+lbtn('left','Всех на арену',ic('trophy',18),'primary')+lbtn('right','Взять припасы',box(2)+wind(1))
  }else if(t.type==='event'){
   const e=EVENTS[s.event];title=e[0];sub=t.name;
   body='<p>'+e[1]+'</p>'+e.slice(2).map((o,j)=>lbtn(j?'right':'left',o[0],prize(o),'tall '+(!j?'primary':''),p.cash+o[1]<0||p.cargo+o[2]<0||p.wind+o[3]<0)).join('')+'<small>Излишки груза и ветра сверх вместимости пропадут.</small>'
@@ -135,6 +144,12 @@ export function offer(s){
   body='<p>'+match[0]+'</p>'+lbtn('left',match[1],match[2],'primary')+lbtn('right',match[3],match[4])
  }
  return '<div class="overline">'+ic(icon,17)+esc(sub)+'</div><h2>'+title+'</h2>'+body
+}
+function items(s,p){
+ if(!isGrand(s))return ''
+ if(s.itemUsed>=0)return '<div class="treasure">'+ic('check',16)+' '+RELICS[s.itemUsed].name+' · применено</div>'
+ if(!p.items.some(Boolean))return ''
+ return '<div class="itemlist"><small>Реликвии · одна за ход</small>'+p.items.map((n,j)=>n?btn('item:'+j,RELICS[j].name+(n>1?' ×'+n:'')+'<small>'+RELICS[j].desc+'</small>',RELICS[j].icon,'dark full relic'):'').join('')+'</div>'
 }
 export function actions(s,busy){
  const p=E.cur(s),w=WEATHERS[s.weather],tile=BOARD[p.pos],rating=E.stageReward(s);
@@ -145,16 +160,16 @@ export function actions(s,busy){
   title='Сейчас ходит';
   body='<h2>Брось два кубика</h2><p>Потом выбери, сколько островов пройти. Подойдёт любой из кубиков или их сумма.</p>'+
    btn('roll','Бросить кубики','die','primary big full')+
-   tip(quickTip(s))+
+   items(s,p)+tip(isGrand(s)&&s.turn<=3?'Золотая звезда отмечает тайник с реликвией. Остановись на таком острове и забери её.':quickTip(s))+
    '<div class="weather">'+ic(w.icon,24)+'<span><b>'+w.name+'</b><small>'+w.desc+'</small></span></div>'+
    row(btn('portfolio','Владения','anchor','dark grow')+btn('contracts','Заказы','file','dark grow'),'center')+
-   btn('atlas','Как читать карту','compass','link full')
+   btn('atlas',isGrand(s)?'Карта и тайники':'Как читать карту','compass','link full')
  }else if(s.phase==='course'){
   title='Выбирает путь';
   body=row(dice(s.dice)+btn('reroll',s.rerolled?'Перебросил':p.wind||s.law===5?'Переброс '+(s.law===5?'':wind(1)):'Нет ветра','refresh','link',s.rerolled||(!p.wind&&s.law!==5)),'between')+'<h2>Куда плывём?</h2>'+
-   '<small>Выбери маршрут справа или остров с золотой меткой. '+(p.job===2&&s.weather!==3?'Штурман сдвигает курс бесплатно.':wind('')+' нужен для сдвига на шаг.')+'</small><div class="routelist">'+E.courses(s).map(o=>routeRow(s,o)).join('')+'</div>'
+   items(s,p)+'<small>Выбери маршрут справа или остров с золотой меткой. '+(p.job===2&&s.weather!==3?'Штурман сдвигает курс бесплатно.':wind('')+' нужен для сдвига на шаг.')+'</small><div class="routelist">'+E.courses(s).map(o=>routeRow(s,o)).join('')+'</div>'
  }else if(s.phase==='land'){
-  title='Прибытие';body=offer(s)
+  title='Прибытие';body=(s.found>=0?'<div class="treasure">'+ic('star',18)+' '+esc(s.info)+'</div>':'')+offer(s)
  }else if(s.phase==='auction'){
   let a=s.auction,top=a.top>=0?s.p[a.top]:null,p=s.p[a.at];title='Открытые торги';
   body='<h2>'+BOARD[a.i].name+'</h2>'+line('Номинал',gold(BOARD[a.i].price))+line('Ставка',top?player(top)+' '+gold(a.price):'Пока нет')+

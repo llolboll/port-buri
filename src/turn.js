@@ -11,7 +11,7 @@ export function decision(s,leader=s.active){
  if(s.phase==='chapter'||s.phase==='race')return leader
  return s.active
 }
-const moves=new Set('roll reroll crew repay loan move land raidOk bid end endNow takeTest build sell sellNow tech marketDo order trade partner offer accept decline expedition sail council vote voteReveal invest projectReveal fundMoney projectDone projectBack'.split(' '))
+const moves=new Set('item roll reroll crew repay loan move land raidOk bid end endNow takeTest build sell sellNow tech marketDo order trade partner offer accept decline expedition sail council vote voteReveal invest projectReveal fundMoney projectDone projectBack'.split(' '))
 export function allowed(d,name){
  if(!d)return true
  if(name==='botNext'||name==='pace')return d.host&&d.access
@@ -95,9 +95,9 @@ export function identify(state,d){
   if(d&&!acting&&!busy&&!orders.classList.contains('botpanel')){
    const phrases={ready:'Ожидаем бросок',course:'Выбор маршрута',land:'Решение на острове',auction:'Ожидаем ставку',manage:'Приказы капитана',vote:'Голосование',chapter:'Итоги главы',project:'Общий проект'}
    const title=d.r.offer?'Обмен на рассмотрении':phrases[s.phase]||'Ожидаем решение'
-   const label=d.disconnected?'Возвращаемся в комнату':d.r.pending||d.r.sending?'Сверяем партию':title
+   const label=d.disconnected?'Возвращаемся в комнату':d.r.pending||d.r.sending?(d.r.intent||'Сверяем партию'):title
    const line=document.createElement('div')
-   line.className='watchTurn';line.innerHTML=ic('eye',18)+'<span>'+label+'</span>'
+   line.className='watchTurn';line.innerHTML=ic('eye',18)+'<span>'+esc(label)+'</span>'
    header?.after(line)
   }
   for(const [id,b] of [...document.querySelectorAll('.scorestrip .crewcell')].entries()){
@@ -109,10 +109,10 @@ export function identify(state,d){
  }
  if(!d)return
  const panel=document.querySelector('#layer .panel')
- if(panel&&['tile','contracts','portfolio','ship','market','bank','offer','trade','confirm','project','vote','report'].includes(state.dialog)){
+ if(panel&&['atlas','tile','contracts','portfolio','ship','market','bank','offer','trade','confirm','project','vote','report'].includes(state.dialog)){
   let b=panel.querySelector('.dialogTurn')
   if(!b){b=document.createElement('div');b.className='dialogTurn';panel.prepend(b)}
-  const caption=(d.disconnected?'Нет связи':d.r.pending||d.r.sending?'Сохраняем действие':d.can?(d.r.offer?'Тебе предлагают обмен':'Твой ход'):'Сейчас решает')+' · №'+(role+1)+' '+p.name
+  const caption=(d.disconnected?'Нет связи':d.r.pending||d.r.sending?(d.r.intent||'Сохраняем действие'):d.can?(d.r.offer?'Тебе предлагают обмен':'Твой ход'):'Сейчас решает')+' · №'+(role+1)+' '+p.name
   if(b.textContent!==caption)b.textContent=caption
   b.style.setProperty('--pc',COLORS[role])
  }
@@ -120,7 +120,7 @@ export function identify(state,d){
   const name=b.dataset.act.split(':')[0]
   lock(b,!allowed(d,name)||(!acting&&!!b.closest('.ordersgrid')))
  }
- for(const b of document.querySelectorAll('#layer input[type=number],#layer select'))lock(b,!acting)
+ for(const b of document.querySelectorAll('#layer input[type=number],#layer select:not(#portSearch)'))lock(b,!acting)
  if(d.r.offer&&!d.can&&state.dialog!=='offer'){
   const row=orders?.querySelector('.watchTurn span')
   if(row&&row.textContent!=='Ответ на обмен')row.textContent='Ответ на обмен'

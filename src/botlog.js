@@ -1,3 +1,4 @@
+import {RELICS} from './relics.js';
 import {BOARD, EVENTS, GUILDS, SOLO, RACES, TECH, CHARTERS, PROJECTS} from './data.js';
 
 // Public receipts live separately from s.log. In particular, recording more detail must
@@ -17,7 +18,7 @@ function money(n,acc=false){
 }
 const quote=s=>'«'+s+'»',site=i=>quote(BOARD[i].name);
 const compact=v=>[v.cash?v.cash+' мон.':'',v.cargo?v.cargo+' гр.':'',v.wind?v.wind+' вет.':'',v.i<0?'':site(v.i)].filter(Boolean).join(', ')||'ничего';
-const optionNames={market:['Взял монеты и товар','Выбрал груз'],dock:['Пополнил припасы','Взял оплату за рейс'],start:['Получил аванс','Снарядил корабль']};
+const optionNames={clash:['Созвал всех на арену','Загрузил припасы'],wonder:['Взял реликвию','Пополнил припасы'],market:['Взял монеты и товар','Выбрал груз'],dock:['Пополнил припасы','Взял оплату за рейс'],start:['Получил аванс','Снарядил корабль']};
 export function recordBots(prev,s,x,prices){
  if(!prev.p.some(p=>p.bot))return;
  const add=(id,kind,i,title,detail='',summary='',withDelta=true)=>{
@@ -74,6 +75,7 @@ export function recordBots(prev,s,x,prices){
  if(!p.bot)return;
  const receipt=(...args)=>add(id,...args);
  switch(x.type){
+ case 'item':receipt('event',i,'Использовал реликвию',RELICS[x.j].name+' · '+RELICS[x.j].desc);break
  case 'roll':case 'reroll':{
   const [a,c]=s.dice;
   receipt('roll',-1,x.type==='roll'?'Бросил кубики':'Перебросил кубики','Выпало '+a+' и '+c+' · Сумма '+(a+c));break

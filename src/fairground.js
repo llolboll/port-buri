@@ -259,10 +259,10 @@ export class FestivalArt{
    })
   }
  }
- update(){
+ update(forecast=null){
   const s=this.sim,t=s.elapsed,y=this.y
   if(this.chests)this.chests.forEach(({mesh,base},i)=>{
-   const c=s.boxes[i],p=s.players[c.holder]
+   const c=s.boxes[i],p=forecast?.j===c.holder?forecast:s.players[c.holder]
    base.visible=!p&&!c.wait;mesh.visible=!c.wait
    if(!p){
     mesh.position.set(c.x,y+.077+.064*Math.sin(t*3+i),c.z);base.position.set(c.x,y+.047,c.z)
@@ -273,7 +273,7 @@ export class FestivalArt{
    }
   })
   if(this.powder){
-   const b=s.fuse,p=s.players[b.carrier],time=b.until-t
+   const b=s.fuse,p=forecast?.j===b.carrier?forecast:s.players[b.carrier],time=b.until-t
    this.powder.position.set(p.x+.49,y+1.723+.088*Math.sin(t*7),p.z+.28)
    this.powder.rotation.z=.257*Math.sin(t*6)
    this.aura.position.set(p.x,y+.092,p.z)

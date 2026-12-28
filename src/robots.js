@@ -1,3 +1,4 @@
+import {findAt,canUse} from './relics.js';
 import * as E from './engine.js';
 import {BOARD,EVENTS,MODES,PROJECTS} from './data.js';
 import {randgen} from './art.js';
@@ -7,6 +8,10 @@ export function decide(s){
  const strategies=s.p.map(p=>['trade','arch','move','trial','mix','mix'][p.job]);
  const p=E.cur(s),b=s.tiles[p.pos],t=BOARD[p.pos],strategy=strategies[p.id],skill=s.aiLevel??1,hard=skill===2,chaos=skill===0&&r()<.32;
  const has=cash=>cash<=p.cash,room=E.capacity(p)-p.cargo;
+ if(s.itemUsed===-1){
+  const best=[3,0,1,2].find(i=>canUse(s,i)&&(i===0?p.cash<255:i===1?p.wind<=2:i===2?room>=2:s.phase==='course'))
+  if(best!==undefined)return {type:'item',j:best}
+ }
  switch(s.phase){
   case 'ready':return {type:'roll'};
   case 'course':{
@@ -21,6 +26,9 @@ export function decide(s){
      mix:{empty:4.7+value*3,other:0,own:3.1,trial:4.15,start:5,event:3,market:3,dock:3.45,raid:5.2+value*2}
     })[strategy]?.[kind]||0;
     if(strategy==='trade'||strategy==='mix')score+=s.orders.some(o=>o.g===t.g&&o.qty<=p.cargo&&t.g>=0)?2:0;
+    if(findAt(s,o.i)>=0)score+=hard?6.6:4.7;
+    if(t.type==='wonder')score+=6.1;
+    if(t.type==='clash')score+=strategy==='trial'?7:3.1;
     if(kind==='empty'&&!has(t.price))score-=5.4;
     score+=o.n*(strategy==='move'?1.5:.225)+(o.lap?1.67:0)-o.wind*(p.wind<3?1.4:.35)-penalty-(o.fee||0)/13+r()*3.21;
     if(hard){
@@ -49,7 +57,8 @@ export function decide(s){
    }else if(t.type==='event'){
     let good=EVENTS[s.event].slice(2).map(([v,a,b,c,d],j)=>p.cash+a>=0&&p.cargo+b>=0&&p.wind+c>=0?{score:chaos?r():a+b*14+c*9+d*21+r()*50,j}:null).filter(Boolean);
     what=tops(good,v=>v.score).j?'right':'left'
-   }else if(t.type==='trial')what=r()<.92?'test':'skip';
+   }else if(t.type==='clash'||t.type==='wonder')what=r()<.82?'left':'right';
+   else if(t.type==='trial')what=r()<.92?'test':'skip';
    else what=r()<.53?'left':'right';
    return {type:'land',what}
   }

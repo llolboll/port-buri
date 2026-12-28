@@ -102,7 +102,7 @@ export class Channel{
  dispose(){
   const seen=new Set(),mats=new Set();
   this.g.traverse(m=>{if(m.geometry)seen.add(m.geometry);if(m.material&&m.material!==paint&&m.material!==lit)mats.add(m.material)});
-  for(let g of seen)g.dispose();for(let m of mats){m.map?.dispose();m.dispose()}
+  for(let g of seen)g.dispose();for(let m of mats){if(!m.map?.userData.shared)m.map?.dispose();m.dispose()}
   this.w.scene.remove(this.g);this.w.channel=null
  }
 }

@@ -1,11 +1,11 @@
 {
   "name": "port-bur",
   "private": true,
-  "version": "2.7.0",
+  "version": "2.8.0",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node qa/test.mjs"
+    "test": "node qa/test.mjs && node qa/test.mjs 6 60 && node qa/relics.mjs"
   },
   "dependencies": {
     "@fontsource/alegreya": "6.0.1",

@@ -13,7 +13,10 @@ function dispose(g){
   g.remove(m)
  }
 }
-const center=new V();
+const center=new V(),labelPoint=new V();
+function pinStatic(m){
+ m.updateMatrix();m.matrixAutoUpdate=false;return m
+}
 export class Table extends World{
  constructor(canvas){
   super(canvas);this.el=$('#maplabels');this.inspect=true;this.board=new T.Group();this.pieces=new T.Group();
@@ -27,6 +30,7 @@ export class Table extends World{
  layout(n){
   if(this.n===n)return;
   this.n=n;this.modelKey=this.upgradeKey=this.pathKey=null;this.lock=false;
+  dispose(this.pieces);this.buildings=[];this.routeCache?.forEach(m=>m.geometry.dispose());this.routes.clear();this.routeCache=new Map()
   if(this.arch)this.arch.group.visible=false;
   if(!this.layouts[n]){
    const group=new T.Group(),islands=chart(n),curves=fairways(islands),lights=[],plumes=[],beacons=[];
@@ -35,7 +39,7 @@ export class Table extends World{
    this.board.add(group);
    for(const t of islands){
     const g=new T.Group(),obj=seaport(t),v=approach(t);
-    g.position.set(t.x,0,t.z);g.add(obj);group.add(g);t.obj=g;
+    g.position.set(t.x,0,t.z);g.add(pinStatic(obj));group.add(pinStatic(g));t.obj=g;
     let gl=haze(0xffce56,.38);gl.scale.setScalar(8.56);gl.position.y=1.64;gl.visible=false;g.add(gl);lights.push(gl);
     if(t.type==='start'||t.type==='event'){
      const e=haze(t.i?0xff4920:0xffe185,.93);
@@ -47,8 +51,10 @@ export class Table extends World{
      for(let j=0;j<5;j++){let m=ash.clone();g.add(m);plumes.push([j+t.i,m])}
     }
    }
-   map.base=routeMesh(curves);group.add(map.base);
-   const land=new Kit(),count=Math.ceil((bounds.x+bounds.z)*.4);
+   // Group nearby geometry for frustum culling. The same models are used at every zoom.
+   map.base=new T.Group();group.add(map.base)
+   for(let j=0;j<curves.length;j+=4)map.base.add(pinStatic(routeMesh(curves.slice(j,j+4))))
+   let land=new Kit();const count=Math.ceil((bounds.x+bounds.z)*.4);
    for(let j=0;j<count;j++){
     const a=TAU*j/count,x=(bounds.x+19)*Math.sign(C(a))*Math.pow(Math.abs(C(a)),.46),z=(bounds.z+17)*Math.sign(S(a))*Math.pow(Math.abs(S(a)),.46);
     let sz=1.3+.67*C(j*1.72);
@@ -56,8 +62,8 @@ export class Table extends World{
      for(let l=0;l<7;l++){let r=l===0?0:1.04;land.gem(C(l)*r,.01,S(l)*r,l===0?2:1.31,l===0?1.86:.774,1.53,l===0?0x587152:0x96715a,j)}
      tree(land,-.32,1.03,0,2.1,j%3);tree(land,.624,.76,.32,1.82,(j+1)%3)
     })
+    if(j%5===4||j===count-1){group.add(pinStatic(land.mesh(paint,false)));land=new Kit()}
    }
-   group.add(land.mesh(paint,false))
   }
   this.arch=this.layouts[n];this.arch.group.visible=true;this.lights=this.arch.lights;this.islands=this.arch.islands;
   this.water.material.uniforms.shore.value=this.arch.tex;
@@ -89,6 +95,7 @@ export class Table extends World{
  }
  setMode(key){
   if(this.mode===key)return;
+  this.dirty=true;
   const on=key==='board';this.mode=key;this.core.visible=key==='home';this.board.visible=on;this.home.visible=key==='home';
   this.el.hidden=!on;this.far.visible=key==='home';
   this.lightMap();
@@ -162,6 +169,7 @@ export class Table extends World{
  }
  position(){
   if(this.mode==='trial'&&this.channel){this.channel.position();return}
+  this.dirty=true;
   if(this.mode!=='board'||!this.state||!this.arch){super.position();return}
   let a=this.width/this.height,cam=this.camera;
   let {left,right,top,bottom}=this.gui||{left:10,right:296,top:68,bottom:56};
@@ -194,8 +202,16 @@ export class Table extends World{
   this.water.material.uniforms.night.value=chapter(s)===5?.657:0;
   const key=s.tiles.map(b=>b.owner+','+b.level+','+b.branch).join('/');
   if(key!==this.modelKey){
-   dispose(this.pieces);this.modelKey=key;
-   s.tiles.forEach((b,i)=>{if(b.owner>=0){let t=this.islands[i],m=expansion(t,b);m.position.set(t.x,0,t.z);this.pieces.add(m)}});
+   this.modelKey=key;
+   s.tiles.forEach((b,i)=>{
+    const old=this.buildings[i],stamp=[b.owner,b.level,b.branch].join('/')
+    if(old?.userData.stamp===stamp)return
+    if(old){this.pieces.remove(old);old.geometry.dispose();this.buildings[i]=null}
+    if(b.owner>=0){
+     const t=this.islands[i],m=expansion(t,b)
+     m.position.set(t.x,0,t.z);m.userData.stamp=stamp;this.pieces.add(pinStatic(m));this.buildings[i]=m
+    }
+   });
    this.renderer.shadowMap.needsUpdate=true
   }
   if(String(s.projects)!==this.upgradeKey){
@@ -208,8 +224,12 @@ export class Table extends World{
   if(!this.state)return;
   const s=this.state,n=steps||(s.phase==='course'?Math.max(1,...(this.moves||[]).map(o=>o.n)):0);
   const from=cur(s).pos,key=from+'_'+n;
-  if(this.pathKey===key)return;this.pathKey=key;dispose(this.routes);
-  if(n)this.routes.add(routeMesh(Array.from({length:n},(_,i)=>this.arch.curves[(from+i)%this.n]),true));
+  if(this.pathKey===key)return;this.pathKey=key;this.routes.clear()
+  for(let i=0;i<n;i++){
+   const j=(from+i)%this.n
+   if(!this.routeCache.has(j))this.routeCache.set(j,pinStatic(routeMesh([this.arch.curves[j]],true)))
+   this.routes.add(this.routeCache.get(j))
+  }
   this.dirty=true
  }
 
@@ -223,10 +243,11 @@ export class Table extends World{
    const col=route?'#ffde87':b.owner<0?t.g<0?'#ffe9ac':GUILDS[t.g].hue:COLORS[b.owner];
    this.lights[t.i].visible=!!(route||focus);this.lights[t.i].material.color.set(col);
    let val=b.owner<0?cardPrice(s,t.i):rent(s,t.i);
-   let kind={trial:'Арена',start:'Старт',market:'Торг',event:'Событие',dock:'Верфь'}[t.type]||'';
+   let kind={wonder:'Реликвия',clash:'Все трое',trial:'Арена',start:'Старт',market:'Торг',event:'Событие',dock:'Верфь'}[t.type]||'';
    let text=t.g<0?'<span class="stoptype">'+kind+'</span>':this.inspect?(b.owner===s.active?ic('flag',12)+(s.p[s.active].bot?'Бот '+(s.active+1):'Мой'):(b.owner<0?ic('coin',12):'−')+val):b.owner>=0?('♦'.repeat(b.level)):'№ '+t.i;
+   const cache=s.caches?.includes(t.i)
    let badge=route?'<strong class="lnum">'+(route.wind?ic('wind',13):'')+'+'+route.n+'</strong>':text;
-   return '<button data-tile="'+t.i+'" class="haven '+(t.g<0?'special ':'')+(route?'option ':'')+(focus?'here ':'')+(b.owner>=0?'claimed':'')+'" style="--h:'+col+'" aria-label="'+t.i+'. '+t.name+'"><span class="seltag"><span class="mapname">'+t.name+'</span><span class="tagcost">'+badge+'</span></span></button>'
+   return '<button data-tile="'+t.i+'" class="haven '+(t.type==='wonder'?'landmark ':'')+(cache?'hascache ':'')+(t.g<0?'special ':'')+(route?'option ':'')+(focus?'here ':'')+(b.owner>=0?'claimed':'')+'" style="--h:'+col+'" aria-label="'+t.i+'. '+t.name+'"><span class="seltag"><span class="mapname">'+t.name+'</span><span class="tagcost">'+badge+'</span></span></button>'
   }).join('')+s.p.map((p,i)=>'<div aria-hidden="true" class="shipbadge '+(i===s.active?'on':'')+'" style="--h:'+COLORS[i]+'">'+(i+1)+'</div>').join('');
   this.stops=[...this.el.querySelectorAll('.haven')];this.boatLabels=[...this.el.querySelectorAll('.shipbadge')];
   this.project()
@@ -253,10 +274,14 @@ export class Table extends World{
   center.copy(v).project(this.camera);
   let x=(center.x+1)*this.width*.5+dx,y=(1-center.y)*this.height*.5;
   let off=x < -130||x>this.width+130||y<-87||y>this.height+124;
-  el.style.visibility=off?'hidden':'';
+  const vis=off?'hidden':'';if(el.style.visibility!==vis)el.style.visibility=vis;
   if(!off){
-   el.style.transform='translate3d('+Math.round(x)+'px,'+Math.round(y)+'px,0) translate(-50%,-50%)';
-   el.style.zIndex=Math.round(200+y/10)
+   x=Math.round(x);y=Math.round(y)
+   if(el._mapX!==x||el._mapY!==y){
+    el._mapX=x;el._mapY=y
+    el.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%)';
+    el.style.zIndex=Math.round(200+y/10)
+   }
   }
  }
  project(){
@@ -265,7 +290,7 @@ export class Table extends World{
   this.el.classList.toggle('distant',this.pixels<21.6||this.pitch<.65||!!this.moving);
   this.el.classList.toggle('tiny',this.pixels<8.5);
   for(let [i,e] of this.stops.entries()){
-   const t=this.islands[i];this.place(e,new V(t.x,t.i===0?1.938:1.027,t.z))
+   const t=this.islands[i];this.place(e,labelPoint.set(t.x,t.i===0?1.938:1.027,t.z))
   }
   this.shipLabels()
  }

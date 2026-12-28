@@ -1,6 +1,7 @@
 import {RealtimeClient} from '@supabase/realtime-js'
 import {apikey,realtime,voyage,remember,remembered,forget} from './rooms.js'
-import {advance,attach,clearRace,follow,trialInput,canPlay,isControl} from './timeline.js'
+import {advance,attach,clearRace,follow,trialInput,canPlay,isControl,flushInputs,mapKey} from './timeline.js'
+import {replayable,mark,confirmed,intent} from './receipts.js'
 import {decision} from './turn.js'
 
 const errors={
@@ -51,7 +52,7 @@ export function fleet(state,api,display){
   return {r,actor,can,access,member,leader:r.leader,seat:r.seat,away:member==='away',host:r.hosting,
    disconnected:!online(r),controls:!!challenge&&canPlay(r,challenge,r.seat)}
  }
- function apply(r,reply,op,request){
+ function apply(r,reply,op,request,sentRev){
   if(room!==r)return
   if(reply.error){
    if(reply.error==='missing')forget(r.code)
@@ -60,7 +61,11 @@ export function fleet(state,api,display){
   }
   if(reply.serial<=r.serial)return
   const first=!r.ready,transfer=!first&&r.epoch!==reply.epoch
-  const change=r.rev!==reply.rev
+  // A heartbeat may have left just before a more recent receipt arrived.
+  if(r.relayed&&reply.rev<r.rev&&sentRev<r.rev&&!transfer){r.again=true;return}
+  const reconcile=r.relayed&&reply.board&&reply.rev===r.rev&&!confirmed(reply.board,state().s)
+  const change=r.rev!==reply.rev||reconcile
+  if(reply.board||transfer)r.relayed=false
   const same=!change&&reply.board&&state().challenge
   const rosterChanged=JSON.stringify(reply.roster)!==JSON.stringify(r.roster)
   const board=reply.board||(op==='write'&&!reply.rejected?request.board:null)
@@ -76,7 +81,7 @@ export function fleet(state,api,display){
    history.replaceState(null,'',location.pathname+location.search+'#join='+r.code)
   }
   if(change||transfer||op==='read'||reply.rejected){
-   held.clear();r.sending=false;r.pending=false
+   held.clear();r.sending=false;r.pending=false;r.intent=''
    if(board){
     let trial=reply.trial
     if(same&&!transfer&&!r.hosting&&op==='read'&&r.events.length&&
@@ -110,6 +115,9 @@ export function fleet(state,api,display){
   }
   if(first)display('ready')
   if(first||transfer||rosterChanged)display('members')
+  if(op==='write'&&!reply.rejected&&!transfer&&board&&!board.offer&&replayable(board.s,board.cmd)&&r.hosting){
+   send('played',{cmd:board.cmd,stamp:mark(board.s),time:board.s.time})
+  }
   if(first||transfer||op==='write')signal(r)
   if(!first&&(transfer||rosterChanged)){
    const s=state().s
@@ -134,7 +142,7 @@ export function fleet(state,api,display){
    try{
     const reply=await voyage(r,op,payload)
     if(room!==r)return false
-    apply(r,reply,op,payload)
+    apply(r,reply,op,payload,rev)
     return !reply.rejected&&!reply.error
    }catch(e){
     if(__DEV__)console.warn('voyage',op,e.message)
@@ -155,7 +163,7 @@ export function fleet(state,api,display){
   r.polling=true
   const op=r.repair?'read':'pulse'
   r.repair=false
-  exchange(r,op).finally(()=>{
+  exchange(r,op,r.relayed?{rev:-1}:{}).finally(()=>{
    r.polling=false
    if(r.again){r.again=false;setTimeout(()=>pull(r),150)}
   })
@@ -205,7 +213,7 @@ export function fleet(state,api,display){
   if(!r?.ready)return false
   if(!online(r)||!r.hosting||r.pending){api.notice('Ожидаем синхронизации с комнатой.');return true}
   const actor=status().actor
-  r.pending=true;api.refresh()
+  r.pending=true;r.intent=intent(cmd);api.hint(cmd,next);api.refresh()
   const board={s:next,cmd,offer}
   const guard=cmd?.type==='done'?{}:{actor,member:r.roster[actor]}
   exchange(r,'write',{board,...guard}).then(ok=>{
@@ -231,12 +239,25 @@ export function fleet(state,api,display){
   const r=room
   if(!online(r)||r.sending)return
   r.sending=true;r.waiting=now()
+  r.intent=intent(data.cmd)
   send(kind,{...data,to:r.roster[r.leader]})
   api.refresh()
  }
  function receive(r,m){
   if(m.to&&m.to!==r.tab)return
   const seat=r.roster.indexOf(m.from)
+  if(m.kind==='played'&&seat===r.leader&&seat>=0&&!r.hosting&&r.epoch===m.epoch&&r.rev+1===m.rev&&online(r)){
+   const {challenge,s}=state()
+   if(challenge||r.offer||!replayable(s,m.cmd)||!Number.isInteger(m.time))return pull(r)
+   let next
+   try{next=api.validate(m.cmd)}catch{return pull(r)}
+   next.time=m.time
+   if(!replayable(next,m.cmd)||!api.valid(next)||mark(next)!==m.stamp)return pull(r)
+   r.rev=m.rev;r.relayed=true;r.sending=false;r.intent=''
+   held.clear();clearRace(r)
+   api.sync(next,m.cmd);api.refresh()
+   return
+  }
   if(m.kind==='leaving'||m.kind==='closed'||m.kind==='ping'&&(seat<0||m.epoch>r.epoch||m.rev>r.rev)){
    pull(r);return
   }
@@ -245,7 +266,7 @@ export function fleet(state,api,display){
   if(!r.hosting){
    if(seat!==r.leader)return
    if(m.kind==='reload'){pull(r,true);return}
-   if(m.kind==='reject'){r.sending=false;api.refresh();api.notice('Действие недоступно. Проверь, чей сейчас ход.');return}
+   if(m.kind==='reject'){r.sending=false;r.intent='';api.hint(null);api.refresh();api.notice('Действие недоступно. Проверь, чей сейчас ход.');return}
    if((m.kind==='frame'||m.kind==='ping')&&t)follow(r,m,()=>{
     // A broadcast can be dropped, including while a returning captain replays the save.
     // Ask for only the missing inputs, so nobody rewinds to an older checkpoint.
@@ -260,7 +281,7 @@ export function fleet(state,api,display){
    else send('frame',{to:m.from,clock:r.clock,offset:m.offset,events:r.events.slice(m.offset)})
    return
   }
-  if(m.kind==='input'){trialInput(r,t,seat,m);return}
+  if(m.kind==='input'){trialInput(r,t,seat,m);flushInputs(r,send);return}
   if(!['move','offer','answer'].includes(m.kind))return
   const reject=()=>send('reject',{to:m.from})
   if(r.pending||busy||t||status().actor!==seat)return reject()
@@ -270,7 +291,7 @@ export function fleet(state,api,display){
   }
   if(m.kind==='offer'&&m.deal?.type==='trade')return offer(m.deal,true)
   const cmd=m.cmd
-  if(m.kind!=='move'||!cmd||!['invest','reveal','vote','council','roll','reroll','crew','repay','loan','move','land','bid','end','build','sell','tech','market','order','expedition'].includes(cmd.type))return reject()
+  if(m.kind!=='move'||!cmd||!['item','invest','reveal','vote','council','roll','reroll','crew','repay','loan','move','land','bid','end','build','sell','tech','market','order','expedition'].includes(cmd.type))return reject()
   try{api.move(cmd,true)}catch{reject()}
  }
  function offer(d,remote=false){
@@ -314,8 +335,13 @@ export function fleet(state,api,display){
   if(e.repeat||!canPlay(r,t,r.seat)||!/^(Key[WASDQ]|Digit[0-9]|Numpad[0-9]|Space|Enter|ArrowLeft|ArrowRight|Backspace)$/.test(e.code))return true
   down?held.add(e.code):held.delete(e.code)
   const data={key:e.code,down}
-  if(r.hosting)trialInput(r,t,r.seat,data)
-  else send('input',data)
+  if(r.hosting){trialInput(r,t,r.seat,data);flushInputs(r,send)}
+  else{
+   if(t.forecast&&t.phase==='live'&&!t.paused&&t.countdown<=0){
+    data.seq=t.forecast.note(mapKey(t,r.seat,e.code),down)
+   }
+   send('input',data)
+  }
   return true
  }
  function action(a,n,v){
@@ -335,7 +361,7 @@ export function fleet(state,api,display){
   const {can,member,access}=status()
   if(r.hosting&&access&&['bot','away'].includes(member)&&!r.offer)return false
   if(!can||r.offer)return true
-  if(!r.hosting){api.validate(cmd);submit('move',{cmd});return true}
+  if(!r.hosting){const next=api.validate(cmd);api.hint(cmd,next);submit('move',{cmd});return true}
   return false
  }
  function exit(){

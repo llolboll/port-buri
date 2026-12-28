@@ -1,3 +1,4 @@
+import {LocalMotion} from './prediction.js'
 import {bindings,normalizeKey} from './contests.js'
 
 // A checkpoint is the test seed (in the board), step number and ordered inputs.
@@ -15,6 +16,7 @@ export function clearRace(r,trial=null){
 }
 export function attach(r,t){
  if(!r)return
+ if(t.multi&&t.mode==='action'&&t.t.ids.includes(r.seat))t.forecast=new LocalMotion(r.seat)
  let nested=false
  for(const name of ['key','release','action','pause']){
   const original=t[name].bind(t)
@@ -23,7 +25,7 @@ export function attach(r,t){
    nested=true
    try{
     if(!(name==='action'&&args[0]==='finish')){
-     const clean=name==='key'||name==='release'?[{code:args[0].code}]:args
+     const clean=name==='key'||name==='release'?[{code:args[0].code,seq:args[0].seq}]:args
      r.events.push([r.clock,name,clean])
      if(name==='pause'||name==='action'&&controls.has(args[0]))r.urgent=true
     }
@@ -47,6 +49,8 @@ function resetKeys(t){
 }
 function replay(t,event){
  const [,name,args]=event
+ if(name==='key'||name==='release')t.forecast?.echo(args[0])
+ if(name==='clear'||name==='pause'||name==='action'&&controls.has(args[0]))t.forecast?.reset()
  if(name==='pilot')pilot(t,...args)
  else if(name==='clear')resetKeys(t)
  else if(['action','key','release','pause'].includes(name)&&!(name==='action'&&args[0]==='finish'))t[name](...args)
@@ -55,11 +59,11 @@ export function catchUp(r,t,dt){
  r.replaying=true;t.muted=r.fast
  try{
   r.elapsed=Math.min(.14,r.elapsed+dt)
-  let steps=r.fast?180:Math.max(Math.floor(r.elapsed*30),Math.min(14,r.goal-r.clock-3))
+  let steps=r.fast?180:Math.max(Math.floor(r.elapsed*30),Math.min(14,r.goal-r.clock))
   while(true){
    while(r.events[r.used]?.[0]===r.clock)replay(t,r.events[r.used++])
    if(r.clock>=r.goal||steps--<=0)break
-   t.tick(1/30,r.fast&&r.goal-r.clock>1)
+   t.tick(1/30,true)
    r.clock++;r.elapsed=Math.max(0,r.elapsed-1/30)
   }
   if(r.clock>=r.goal&&r.fast){r.fast=false;r.elapsed=0}
@@ -67,7 +71,7 @@ export function catchUp(r,t,dt){
 }
 function assumeControl(r,t){
  if(r.needControl){
-  resetKeys(t)
+  resetKeys(t);t.forecast?.reset()
   r.events.push([r.clock,'clear',[]]);r.needControl=false
  }
  if(t.multi)for(const id of t.t.ids){
@@ -77,19 +81,39 @@ function assumeControl(r,t){
   }
  }
 }
+export function flushInputs(r,send){
+ if(!r.hosting||r.fast)return
+ const changed=r.offset!==r.events.length
+ const next=r.sentClock!==r.clock,now=performance.now()
+ if(!changed&&!next)return
+ // Flush changes immediately. In quiet stretches send compact clock updates.
+ if(!changed&&!r.afterInput&&!r.urgent&&now-r.flush<62)return
+ send('frame',{clock:r.clock,offset:r.offset,events:r.events.slice(r.offset)})
+ r.offset=r.events.length;r.sentClock=r.clock;r.flush=now;r.afterInput=changed
+}
 export function advance(r,t,dt,send,save){
+ const before=r.clock,phase=t.phase,paused=t.paused
+ simulate(r,t,dt,send,save)
+ if(t.phase!=='live'||r.fast||!t.channel)return
+ const changed=before!==r.clock||phase!==t.phase||paused!==t.paused
+ if(t.mode==='action'){
+  const preview=!r.hosting&&!t.paused&&t.countdown<=0&&t.forecast?.view(t.game)
+  if(changed||preview||t.projected){t.channel.paint(preview||null);t.projected=!!preview}
+  if(changed)t.actionStatus()
+ }else if(changed&&t.mode==='road'){
+  t.channel.paint(t.time,t.runners);t.raceStatus()
+ }
+}
+function simulate(r,t,dt,send,save){
  if(!r.hosting||r.fast){catchUp(r,t,dt);return}
  assumeControl(r,t)
  r.elapsed+=dt
  while(r.elapsed>=1/30&&t.phase==='live'&&!t.paused&&t.timer){
-  r.elapsed-=1/30;t.tick(1/30);r.clock++
+  r.elapsed-=1/30;t.tick(1/30,true);r.clock++
  }
  if(t.phase!=='live'||t.paused||!t.timer)r.elapsed=0
  const now=performance.now()
- if((r.offset!==r.events.length||r.sentClock!==r.clock)&&(now-r.flush>65||r.urgent)){
-  send('frame',{clock:r.clock,offset:r.offset,events:r.events.slice(r.offset)})
-  r.offset=r.events.length;r.sentClock=r.clock;r.flush=now
- }
+ flushInputs(r,send)
  const changed=r.savedClock!==r.clock||r.savedCount!==r.events.length
  if(changed&&!r.savingTrial&&!r.pending&&(r.urgent||now-(r.lastCheckpoint||0)>1700)){
   r.urgent=false;r.lastCheckpoint=now
@@ -128,7 +152,8 @@ export function trialInput(r,t,id,m){
  if(typeof m.key==='string'&&typeof m.down==='boolean'){
   const code=mapKey(t,id,m.key)
   if(code&&t.phase==='live'&&!t.paused){
-   if(m.down)t.key({code});else t.release({code})
+   const seq=Number.isSafeInteger(m.seq)&&m.seq>0?m.seq:undefined
+   if(m.down)t.key({code,seq});else t.release({code,seq})
   }
  }else if(Array.isArray(m.a)){
   const [a,n,v]=m.a
