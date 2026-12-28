@@ -37,15 +37,15 @@ export function listenKeys(){
  }
 }
 export function newCup(n,people,level,seed){
- const r=randgen(seed),types=shuffle(r,[3,4,5,6,7]).slice(0,n);
- if(n===8)for(const mode of shuffle(r,[0,1,2]))types.splice(1+Math.floor(r()*types.length),0,mode);
+ const r=randgen(seed),types=shuffle(r,RACES.map((_,i)=>i).slice(3)).slice(0,n);
+ if(n===RACES.length)for(const mode of shuffle(r,[0,1,2]))types.splice(1+Math.floor(r()*types.length),0,mode);
  return {people,level,rounds:types.map(type=>({type,seed:1+Math.floor(r()*2147483645)})),results:[]}
 }
 export const cupLive=c=>c&&c.results.length<c.rounds.length;
 export function isCup(c){
  try{
   return Array.isArray(c.people)&&c.people.length===3&&c.people.every((p,i)=>p.id===i&&typeof p.name==='string'&&p.name.length<=20&&typeof p.bot==='boolean')&&
-   !c.people[0].bot&&[0,1,2,3].includes(c.level)&&Array.isArray(c.rounds)&&[3,5,8].includes(c.rounds.length)&&c.rounds.every(t=>Number.isInteger(t.type)&&RACES[t.type]&&Number.isInteger(t.seed)&&t.seed>0&&t.seed<=2147483646)&&
+   !c.people[0].bot&&[0,1,2,3].includes(c.level)&&Array.isArray(c.rounds)&&[3,5,8,RACES.length].includes(c.rounds.length)&&c.rounds.every(t=>Number.isInteger(t.type)&&RACES[t.type]&&Number.isInteger(t.seed)&&t.seed>0&&t.seed<=2147483646)&&
    Array.isArray(c.results)&&c.results.length<=c.rounds.length&&c.results.every(v=>Array.isArray(v)&&v.length===3&&v.every(z=>Number.isInteger(z)&&Math.abs(z)<20000))
  }catch{return false}
 }

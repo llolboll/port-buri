@@ -1,3 +1,4 @@
+import {statusLine} from './festival.js';
 import * as L from './puzzles.js';
 import {Contest,keyNames,bindings,normalizeKey} from './contests.js';
 import {MarineArena} from './arenas.js';
@@ -32,7 +33,7 @@ export function instructions(test,mode,s){
 export class Challenge{
  constructor(world,test,people,finish,fx,practice=false,s=null,seat=null){
   this.seat=seat;
-  this.w=world;this.holder=$('#layer');this.t=test;this.people=people;this.finish=finish;this.fx=fx;this.practice=practice;
+  this.w=world;this.holder=$('#layer');this.t=test;this.people=people;this.finish=finish;this.fx=(...a)=>{if(!this.muted)fx(...a)};this.practice=practice;
   this.s=s;this.multi=test.ids.length>1;this.captains=test.ids.map(id=>people[id]);
   this.mode=this.multi?(test.type>=3?'action':['road','shots','react'][test.type]):['road','flags','lock','pipe','shots','load'][test.type];
   this.data=(this.multi?RACES:SOLO)[test.type];this.phase='intro';this.time=0;this.paused=false;
@@ -52,13 +53,14 @@ export class Challenge{
   if(this.league)description='Кубок архипелага · '+this.t.stage+' / '+this.t.outOf+'. За места дают 4, 2 и 1 очко в общий зачёт.';
   if(!market){
    const b=stageReward(s),p=cur(s);
-   if(cause==='cup')description='За места дают 4 / 2 / 1 славы и 25 / 15 / 8 монет. При общей ничьей все получают вторую награду.';
+   if(cause==='friendly')description='Товарищеская игра втроём. После финиша вернёмся на карту. Ход, деньги и слава останутся у капитанов.'
+   else if(cause==='cup')description='За места дают 4 / 2 / 1 славы и 25 / 15 / 8 монет. При общей ничьей все получают вторую награду.';
    else if(cause==='race')description='Награды за места · '+star(12)+' '+star(7)+' '+star(3)+'. При полном равенстве все получают по 6 славы.';
    else if(cause==='raid')description='Победи в дуэли и выкупи причал за '+gold(purchasePrice(s,p.pos))+'. Ничья в пользу защитника. При поражении уплатишь обычную пошлину.';
    else if(cause==='risk')description='Победа снизит платёж до '+gold(Math.ceil(rent(s,p.pos)*.25))+'. Поражение увеличит его до '+gold(Math.ceil(rent(s,p.pos)*1.5))+'.';
    else description='Победа · '+gold(b.cash)+' '+star(b.vp)+' '+wind(b.wind)+' &nbsp; Поражение · '+gold(-b.loss)
   }
-  return '<div class="scrim"><section class="panel testintro"><div class="scroll"><div class="testcrest">'+ic(d.icon,45)+'</div><div class="overline center">'+(this.league?'Кубок архипелага':market?'Тренировка':cause==='raid'?'Абордаж':cause==='race'?'Финал главы':cause==='cup'?'Арена раунда':'Личное испытание')+' · '+['Лёгкое','Сложное','Мастер','Легенда'][this.t.level]+'</div><h2>'+d.name+'</h2><p>'+d.desc+'</p><div class="sheet">'+instructions(this.t,this.mode,s)+'</div>'+
+  return '<div class="scrim"><section class="panel testintro"><div class="scroll"><div class="testcrest">'+ic(d.icon,45)+'</div><div class="overline center">'+(this.league?'Кубок архипелага':market?'Тренировка':cause==='raid'?'Абордаж':cause==='race'?'Финал главы':cause==='friendly'?'Общая арена':cause==='cup'?'Арена раунда':'Личное испытание')+' · '+['Лёгкое','Сложное','Мастер','Легенда'][this.t.level]+'</div><h2>'+d.name+'</h2><p>'+d.desc+'</p><div class="sheet">'+instructions(this.t,this.mode,s)+'</div>'+
    (this.mode==='action'?'<small>Первые четыре клавиши — движение. Последняя — '+d.verb.toLowerCase()+'.</small>':'')+row(this.captains.map((p,j)=>'<div class="keyinfo">'+player(p)+'<div>'+this.keys(j)+'</div></div>').join(''),'center wrap')+
    '<p class="stakes">'+description+'</p>'+
    row(btn('ch:quit',market?'Назад':'Отказаться','','link')+btn('ch:start','Начать','play','primary big grow'),'wrap')+'</div></section></div>'
@@ -75,7 +77,7 @@ export class Challenge{
   switch(this.mode){
    case 'action':{
     this.game=new Contest(t.type,seed,lev,t.ids,this.fx,this.aiLevel);
-    this.game.players.forEach((v,j)=>v.bot=this.ai[j]);this.channel=new MarineArena(this.w,this.game,this.root,this.captains);
+    this.game.players.forEach((v,j)=>v.bot=this.ai[j]);this.channel=new MarineArena(this.w,this.game,this.root,this.captains,this.seat);
     this.actionStatus();break
    }
    case 'road':{
@@ -94,12 +96,16 @@ export class Challenge{
   }
   this.c=-1;this.fx('start')
  }
- actionStatus(){let g=this.game;this.status.textContent=Math.ceil(g.remaining)+' с · '+this.data.verb+' на '+g.ids.filter((id,j)=>!this.ai[j]).map(id=>keyNames[id][4]).join(' / ')}
+ actionStatus(){
+  const g=this.game,rule=statusLine(g)
+  const controls=this.seat!==null?'Q / пробел':g.ids.filter((id,j)=>!this.ai[j]).map(id=>keyNames[id][4]).join(' / ')
+  this.status.textContent=Math.ceil(g.remaining)+' с · '+(rule||this.data.verb+' · '+controls)
+ }
  resize(){if(this.channel){
   this.channel.position();this.root.style.setProperty('--channel',this.channel.spacing*innerHeight/this.channel.space+'px')
  }}
  raceStatus(){let g=this.game;this.status.textContent=(this.multi?'Финиш':'Цель · '+g.goal+' очк.')+'  /  '+Math.ceil(Math.max(0,g.duration-this.time))+' с'}
- updateRoad(dt){
+ updateRoad(dt,fast=false){
   const g=this.game;
   for(let j=0;j<this.runners.length;j++){
    let p=this.runners[j];
@@ -115,7 +121,7 @@ export class Challenge{
    }
    if(p.flash&&this.time>=p.flash){$('#lane'+j).textContent='';p.flash=0}
   }
-  this.channel.paint(this.time,this.runners);this.raceStatus();
+  if(!fast){this.channel.paint(this.time,this.runners);this.raceStatus()}
   if(this.time>=g.duration)this.result(this.pts[0]>=g.goal,'Цель · '+g.goal+' очк.')
  }
  flagStart(){
@@ -243,16 +249,16 @@ export class Challenge{
   this.pts[j]+=value;g.fired[j]=true;$('#pts'+j).textContent=this.pts[j];
   let b=$('[data-act="ch:react:'+j+'"]');b.innerHTML=value>0?'+'+value:'Фальстарт −2';b.disabled=true
  }
- tick(dt){
+ tick(dt,fast=false){
   if(this.paused||this.phase!=='live'||!this.timer)return;
   if(this.countdown>0){
    this.countdown=Math.max(0,this.countdown-dt);let c=Math.ceil(this.countdown);if(this.c!==c){this.c=c;this.count.innerHTML=c?'<b>'+c+'</b>':'';if(c===0){this.count.hidden=true;this.fx('bell')}}return
   }
   this.time+=dt;
   if(this.mode==='action'){
-   const over=this.game.advance(dt);this.channel.paint();this.actionStatus();this.pts=this.game.scores;
+   const over=this.game.advance(dt);if(!fast){this.channel.paint();this.actionStatus()}this.pts=this.game.scores;
    if(over)this.result(true,'')
-  }else if(this.mode==='road')this.updateRoad(dt);
+  }else if(this.mode==='road')this.updateRoad(dt,fast);
   else if(this.mode==='flags')this.updateFlags();
   else if(this.mode==='shots')this.updateShots();
   else if(this.mode==='react')this.updateReaction()
@@ -267,7 +273,7 @@ export class Challenge{
  confirmQuit(){
   if(this.practice){this.end(null);return}
   if(this.phase==='live')this.paused=true;
-  this.holder.insertAdjacentHTML('beforeend','<div id="quitLayer" class="scrim"><div class="panel narrow"><div class="scroll"><h2>Отказаться?</h2><p>'+(this.t.cause==='cup'?'Все получат 2 славы и 15 монет.':this.t.cause==='race'?'Все получат по 6 славы. Пропускайте только с согласия троих.':this.t.cause==='raid'?'Оборона победит. Пошлину придётся заплатить.':'Отказ считается поражением.')+'</p>'+row(btn('ch:cancel','Вернуться','','primary grow')+btn('ch:giveup','Отказаться','','warn grow'))+'</div></div></div>')
+  this.holder.insertAdjacentHTML('beforeend','<div id="quitLayer" class="scrim"><div class="panel narrow"><div class="scroll"><h2>Отказаться?</h2><p>'+(this.t.cause==='friendly'?'Вернуться на карту без наград?':this.t.cause==='cup'?'Все получат 2 славы и 15 монет.':this.t.cause==='race'?'Все получат по 6 славы. Пропускайте только с согласия троих.':this.t.cause==='raid'?'Оборона победит. Пошлину придётся заплатить.':'Отказ считается поражением.')+'</p>'+row(btn('ch:cancel','Вернуться','','primary grow')+btn('ch:giveup','Отказаться','','warn grow'))+'</div></div></div>')
  }
  action(a,n,v){
   if($('#quitLayer')){

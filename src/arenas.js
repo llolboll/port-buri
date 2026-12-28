@@ -1,3 +1,5 @@
+import {floorArt,FestivalArt} from './fairground.js';
+import {ledger as festivalLedger,roundDeck} from './festival.js';
 import * as T from 'three';
 import {PI,TAU,S,C,clamp,Kit,tree,flag,lit,dark,brass,edge,sail,timber,wood,plank,paint,randgen} from './art.js';
 import {paintShips,shadow,haze} from './world.js';
@@ -10,7 +12,7 @@ const $=q=>document.querySelector(q);
 const paintColors=[0xf64e4a,0x1ac9ea,0xffbb1d];
 const rgb=(hex)=>new T.Color(hex);
 const ledger={paint:'Плитки',cannon:'Очки',ice:'Очки',gates:'Очки',push:'Очки'};
-const verb={paint:'Рывок',cannon:'Огонь',ice:'Прыжок',gates:'Прыжок',push:'Толчок'};
+const verb={paint:'Рывок',cannon:'Огонь',ice:'Прыжок',gates:'Прыжок',push:'Толчок',cargo:'Рывок',ball:'Удар',fuse:'Рывок',beam:'Прыжок',forts:'Толчок'};
 const shipColors=[0xaf201d,0x106699,0xb85a14];
 function sailor(id){
  const col=paintColors[id],shade=shipColors[id],skin=[0xffb881,0xce8551,0xf5b569][id],hair=[0x532633,0x272233,0x773226][id];
@@ -128,7 +130,8 @@ function arenaScene(g,sim){
   for(let i=0;i<=16;i++)for(let d of [-1,1])buoy(k,(i/8-1)*w,d*(h+.247),i%2?0xdf4e36:0xffbd3f,.164);
   for(let i=0;i<9;i++)for(let d of [-1,1])buoy(k,d*(w+.32),(i/5-.8)*h,i%2?0xdf4e36:0xffbd3f,.164)
  }
- if(m==='paint'||m==='gates')deck(k,w,h);
+ if(m==='paint'||m==='gates'||sim.festival&&!roundDeck(m))deck(k,w,h);
+ if(sim.festival)floorArt(k,sim);
  if(m==='gates'){
   for(let j=0;j<20;j++){
    let x=j-9.5;k.box(x,.512,0,.977,.197,h*2,wood,j%2?0xba8150:0xd29154);
@@ -155,7 +158,8 @@ function arenaScene(g,sim){
 const caps=arr=>arr.map(a=>'<kbd>'+a+'</kbd>').join('');
 const matrix=new T.Object3D(),tmpC=new T.Color(),origin=new T.Vector3();
 export class MarineArena{
- constructor(w,sim,root,captains){
+ constructor(w,sim,root,captains,seat=null){
+  this.seat=seat;
   this.w=w;this.sim=sim;this.mode=sim.mode;this.n=sim.players.length;this.g=new T.Group();this.r=randgen(sim.seed+9728);
   this.spacing=5;w.channel=this;w.setMode('trial');w.scene.add(this.g);this.root=root;this.captains=captains;
   this.waterSpeed=w.water.material.uniforms.race;
@@ -170,20 +174,21 @@ export class MarineArena{
    this.g.add(item.root,sh,halo);
    return {...item,sh,halo}
   });
+  if(sim.festival)this.fair=new FestivalArt(this.g,sim,this.floor);
   this.gfx=[];this.makeStage();this.makeHud();this.fxPool();
   this.position();this.paint();w.renderer.shadowMap.needsUpdate=true;w.dirty=true
  }
  makeHud(){
   const m=this.mode;
   this.root.innerHTML='<div class="contests '+m+'">'+this.captains.map((p,j)=>{
-   const keys=keyNames[p.id];return '<div class="competitor" style="--pc:'+COLORS[p.id]+'"><div class="avatarRank">'+(p.id+1)+'</div><div class="playerbody"><div>'+player(p)+' <span class="sk">'+(m==='cannon'?'':ledger[m])+'</span></div><div class="ctrl">'+(p.bot?'Бот':caps(keys.slice(0,4))+' <span class="do">'+caps([keys[4]])+' '+verb[m]+'</span>')+'</div></div><span class="ctLead"></span><b class="pts">0</b><div class="charge"></div></div>'
+   const mine=this.seat===p.id,keys=keyNames[this.seat!==null?0:p.id];return '<div class="competitor'+(mine?' myCaptain':'')+'" style="--pc:'+COLORS[p.id]+'"><div class="avatarRank">'+(p.id+1)+'</div><div class="playerbody"><div>'+player(p)+' <span class="sk">'+(m==='cannon'?'':ledger[m]||'Очки')+'</span></div><div class="ctrl">'+(p.bot?'Бот':this.seat!==null&&!mine?'Соперник':caps(keys.slice(0,4))+' <span class="do">'+caps([keys[4]])+(mine?' / пробел':'')+' '+verb[m]+'</span>')+'</div></div><span class="ctLead"></span><b class="pts">0</b><div class="charge"></div></div>'
   }).join('')+'</div><div class="arenaPins">'+this.captains.map(p=>'<span style="--pc:'+COLORS[p.id]+'">'+(p.id+1)+'</span>').join('')+'</div>';
   const all=sel=>[...this.root.querySelectorAll(sel)];
-  this.scores=all('.pts');this.caps=all('.competitor');this.health=all('.sk');this.bars=all('.charge');this.pins=all('.arenaPins span')
+  this.ctrl=all('.ctrl');this.ctrlBase=this.ctrl.map(e=>e.innerHTML);this.scores=all('.pts');this.caps=all('.competitor');this.health=all('.sk');this.bars=all('.charge');this.pins=all('.arenaPins span')
  }
  position(){
   const a=this.w.width/this.w.height,cam=this.w.camera,m=this.mode;
-  const [ww,hh,angle]=m==='cannon'?[27.98,15.72,1.114]:m==='push'?[21.9,14.295,1.014]:m==='gates'?[21.4,11.38,.865]:[19.8,11.63,.994];
+  const [ww,hh,angle]=m==='cannon'?[27.98,15.72,1.114]:m==='push'?[21.9,14.295,1.014]:m==='gates'?[21.4,11.38,.865]:roundDeck(m)?[18.5,m==='beam'?14.18:13.33,1.022]:[19.8,11.63,.994];
   const view=this.w.height,top=$('.arena .ahead')?.offsetHeight||62,bottom=this.root.querySelector('.contests')?.offsetHeight+14||88;
   const height=this.space=Math.max(hh/(1-(top+bottom)/view),ww/a);
   let dy=height*(top-bottom)/view*.5;
@@ -290,6 +295,7 @@ export class MarineArena{
  }
  paint(){
   const s=this.sim,m=this.mode,t=s.elapsed;
+  if(this.fair)this.fair.update();
   if(this.field){
    for(let [i,c] of s.tiles.entries()){
     let h=this.floor,sc=1,l=t-c.stamp;
@@ -346,7 +352,12 @@ export class MarineArena{
    }
    const score=String(p.points);if(this.scores[i].textContent!==score)this.scores[i].textContent=score;
    this.caps[i].classList.toggle('aheadscore',p.points===pointMax&&pointMax!==0);
-   let status=p.out?'Возврат':water?'♥'.repeat(Math.max(0,p.hp)):ledger[m];
+   let status=p.out?'Возврат':water?'♥'.repeat(Math.max(0,p.hp)):ledger[m]||festivalLedger(s,p);
+   if(this.ctrl[i].classList.contains('autopilot')!==!!p.bot){
+    this.ctrl[i].classList.toggle('autopilot',!!p.bot)
+    this.ctrl[i].innerHTML=p.bot?'Бот':this.ctrlBase[i]
+   }
+   this.caps[i].classList.toggle('onFire',m==='fuse'&&p.j===s.fuse.carrier);
    if(this.health[i].textContent!==status)this.health[i].textContent=status;
    this.bars[i].style.transform='scaleX('+clamp(1-p.cool/s.reload,0,1)+')'
   });

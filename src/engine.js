@@ -194,6 +194,11 @@ function stepBid(s){
 }
 function testDone(s,x){
  const p=cur(s),{ids,cause,type}=s.test;
+ if(cause==='friendly'){
+  expect(Array.isArray(x.scores)&&x.scores.length===3&&x.scores.every(n=>int(n,-1000,100000)))
+  s.phase='ready';s.test=null
+  return
+ }
  if(cause==='race'||cause==='raid'||cause==='cup'){
   expect(Array.isArray(x.scores)&&x.scores.length===ids.length&&x.scores.every(n=>int(n,-1000,100000)));
   if(cause==='raid'){
@@ -320,7 +325,7 @@ function nextContest(s){
  if(!s.decks.cup?.length){
   const bag=Array.from({length:RACES.length},(_,i)=>i);
   for(let i=bag.length-1;i>0;i--){let j=rnd(s,i+1);[bag[i],bag[j]]=[bag[j],bag[i]]}
-  const index=bag.findIndex(v=>v>=3&&v!==s.lastRace);
+  const index=bag.findIndex(v=>v>=(s.cups?.length?3:8)&&v!==s.lastRace);
   if(index>=0)[bag[bag.length-1],bag[index]]=[bag[index],bag[bag.length-1]];
   s.decks.cup=bag
  }
@@ -398,6 +403,12 @@ function execute(s,x){
  let p=cur(s);
  switch(s.phase){
  case 'ready':case 'course':
+  if(x.type==='friendly'){
+   expect(s.phase==='ready'&&int(x.index,0,RACES.length-1)&&int(x.seed,1,2147483645))
+   s.phase='race'
+   s.test={cause:'friendly',type:x.index,ids:[0,1,2],level:level(s),seed:x.seed}
+   return
+  }
   if(x.type==='roll'||x.type==='reroll'){
    if(s.phase==='course'){expect(x.type==='reroll'&&!s.rerolled);pay(p,0,0,s.law===5?0:1);s.rerolled=true}
    else expect(x.type==='roll');
@@ -471,8 +482,8 @@ export function validateSave(s){
   if(s.phase==='land'&&(stop.type==='trial'||dock.owner!==-1&&dock.owner!==s.active))expect(int(s.signal,0,SOLO.length-1));
   if(s.phase==='land'&&BOARD[cur(s).pos].type==='event')expect(int(s.event,0,15));
   if(s.phase==='auction')expect(int(s.auction?.at,0,2)&&int(s.auction.top,-1,2)&&int(s.auction.price,0,1e7)&&s.auction.i===cur(s).pos&&stop.g>=0&&dock.owner===-1&&s.auction.at!==s.auction.top&&Array.isArray(s.auction.passes)&&s.auction.passes.length<=2&&s.auction.passes.every(i=>int(i,0,2)&&i!==s.auction.at)&&s.p[s.auction.at].cash>=s.auction.price+5&&(s.auction.top<0||s.p[s.auction.top].cash>=s.auction.price));
-  if(['trial','race'].includes(s.phase))expect(['risk','raid','race','cup','expedition','land'].includes(s.test?.cause)&&int(s.test.type,0,s.test.ids.length>1?RACES.length-1:5)&&int(s.test.level,0,3)&&int(s.test.seed,1,2147483645)&&s.test.ids.length>0&&s.test.ids.length<=3&&s.test.ids.every(i=>int(i,0,2)));
-  if(s.phase==='race')expect(['race','cup'].includes(s.test.cause)&&s.test.ids.join()==='0,1,2'&&s.turn%3===0&&(s.test.cause==='race'||s.festival&&s.round<MODES[s.mode].rounds));
+  if(['trial','race'].includes(s.phase))expect(['risk','raid','race','cup','expedition','land','friendly'].includes(s.test?.cause)&&int(s.test.type,0,s.test.ids.length>1?RACES.length-1:5)&&int(s.test.level,0,3)&&int(s.test.seed,1,2147483645)&&s.test.ids.length>0&&s.test.ids.length<=3&&s.test.ids.every(i=>int(i,0,2)));
+  if(s.phase==='race')expect(s.test.ids.join()==='0,1,2'&&(s.test.cause==='friendly'||s.turn%3===0&&(s.test.cause==='race'||s.test.cause==='cup'&&s.festival&&s.round<MODES[s.mode].rounds)));
   if(s.phase==='trial'){
    const t=s.test;
    expect(t.ids[0]===s.active&&['raid','land','risk','expedition'].includes(t.cause));

@@ -1,13 +1,15 @@
+import {festival,prepare,festivalStep,contact,navigate,fence} from './festival.js';
 import {drive} from './robots.js';
 import {clamp,randgen,TAU,C,S} from './art.js';
 
 export const bindings=[['KeyW','KeyA','KeyS','KeyD','KeyQ'],['Digit8','Digit4','Digit5','Digit6','Digit7'],['KeyI','KeyJ','KeyK','KeyL','KeyU']];
 export const keyNames=bindings.map(v=>v.map(t=>t.slice(-1)));
 export const normalizeKey=key=>key?.replace(/^Numpad([0-9])$/,'Digit$1');
-export const modes=['paint','cannon','ice','gates','push'];
-export const duration={paint:40,cannon:52,ice:45,gates:44,push:45};
+export const modes=['paint','cannon','ice','gates','push',...Object.keys(festival)];
+export const duration={paint:40,cannon:52,ice:45,gates:44,push:45,...Object.fromEntries(Object.entries(festival).map(([m,c])=>[m,c[5]]))};
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const conf={
+ ...festival,
  paint:[8.5,5.5,.319,4.78,1.93],
  cannon:[12.32,7.23,.719,5.94,.52],
  ice:[8.5,5.5,.284,4.75,.727],
@@ -18,7 +20,7 @@ const cols=17,rows=11;
 export class Contest{
  constructor(type,seed,level,ids,fx=()=>{},aiLevel=1){
   this.aiLevel=aiLevel;
-  this.mode=modes[type-3];this.ids=ids;this.seed=seed;this.level=level;this.fx=fx;this.random=randgen(seed);
+  this.mode=modes[type-3];this.festival=!!festival[this.mode];this.ids=ids;this.seed=seed;this.level=level;this.fx=fx;this.random=randgen(seed);
   this.elapsed=0;this.length=duration[this.mode];this.frac=0;this.done=false;this.events=[];this.stepIndex=0;
   [this.w,this.h,this.radius,this.speed,this.reload]=conf[this.mode];
   this.bullets=[];this.mines=[];this.reefs=[];this.tiles=[];this.gates=[];this.nextGate=.1;this.bonus=null;this.nextGold=1.42;this.disc=this.w;
@@ -34,6 +36,7 @@ export class Contest{
   }
   this.spawnShift=Math.floor(this.random()*ids.length);
   for(const p of this.players)this.spawn(p,true)
+  if(this.festival)prepare(this)
  }
  get remaining(){return Math.max(0,this.length-this.elapsed)}
  get scores(){return this.players.map(p=>p.points)}
@@ -156,13 +159,16 @@ export class Contest{
   p.face+=diff*Math.min(1,dt*22);
   if((p.tap||m==='cannon'&&keys.has(4))&&!p.cool&&!p.stun){
    if(m==='cannon'){p.cool=this.reload;this.fire(p)}
-   else if(m==='gates'||m==='ice')this.jump(p);
-   else{p.cool=this.reload;p.dash=m==='push'?.219:.25;this.event('dash',p,p.id)}
+   else if(m==='gates'||m==='ice'||m==='beam')this.jump(p);
+   else{p.cool=this.reload;p.dash=m==='push'?.219:m==='ball'?.146:this.festival?.197:.25;this.event('dash',p,p.id)}
   }
   p.tap=false;
   const grip=m==='push'?5.72:m==='ice'?11.65:m==='cannon'?9:20;
   if(p.dash){p.vx=p.dx*(m==='push'?15.91:13.21);p.vz=p.dz*(m==='push'?15.91:13.21)}
-  else if(!p.stun){p.vx+=(x*this.speed-p.vx)*dt*grip;p.vz+=(z*this.speed-p.vz)*dt*grip}
+  else if(!p.stun){
+   const speed=this.speed*(m==='fuse'&&p.j===this.fuse.carrier?1.13:m==='cargo'&&p.carry>=0?.87:1)
+   p.vx+=(x*speed-p.vx)*dt*grip;p.vz+=(z*speed-p.vz)*dt*grip
+  }
   else {p.vx*=1-dt*1.84;p.vz*=1-dt*1.84}
   p.x+=p.vx*dt;p.z+=p.vz*dt;p.run+=Math.hypot(p.vx,p.vz)*dt*2.39;
   if(!p.ground){
@@ -175,6 +181,7 @@ export class Contest{
   this.bounds(p)
  }
  bounds(p){
+  if(this.festival&&fence(this,p))return;
   if(this.mode==='push'){if(Math.hypot(p.x,p.z)>this.disc+.18)this.fall(p);return}
   let x=this.w-this.radius,z=this.h-this.radius;p.x=clamp(p.x,-x,x);p.z=clamp(p.z,-z,z)
  }
@@ -200,6 +207,7 @@ export class Contest{
    if(bd&&!ad){b.vx*=.08;b.vz*=.08}
    a.dash=b.dash=0
   }
+  if(this.festival)contact(this,a,b);
   this.bounds(a);this.bounds(b)
  }
 
@@ -267,9 +275,10 @@ export class Contest{
  }
  step(dt){
   if(this.mode==='push')this.disc=this.w-3.27*Math.pow(this.elapsed/this.length,1.49);
-  for(let p of this.players){if(p.bot)drive(this,p);this.move(p,dt)}
+  for(let p of this.players){if(p.bot)(this.festival?navigate:drive)(this,p);this.move(p,dt)}
   for(let i=0;i<this.players.length;i++)for(let j=i+1;j<this.players.length;j++)this.bump(this.players[i],this.players[j]);
-  if(this.mode==='paint'||this.mode==='ice')this.gridStep(dt);
+  if(this.festival)festivalStep(this,dt);
+  else if(this.mode==='paint'||this.mode==='ice')this.gridStep(dt);
   else if(this.mode==='cannon')this.shotStep(dt);
   else{
    if(this.mode==='gates')this.gateStep(dt);

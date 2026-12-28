@@ -66,6 +66,22 @@ function puzzles(){
   const r=Q.road(seed,n,true);ok(r.gates.every((g,i)=>!g.rocks.includes(g.lane)&&(!i||g.time>r.gates[i-1].time&&Math.abs(g.lane-r.gates[i-1].lane)<=1)));
  }
 }
+function friendly(){
+ const original=create()
+ for(let index=0;index<RACES.length;index++){
+  const playing=move(original,{type:'friendly',index,seed:231+index})
+  ok(E.validateSave(playing))
+  eq(playing.test.ids,[0,1,2])
+  eq(playing.test.type,index)
+  assert.throws(()=>move(playing,{type:'roll'}))
+  const complete=move(playing,{type:'done',seed:231+index,won:true,scores:[2,6,9]})
+  ok(E.validateSave(complete))
+  eq(complete,{...original,test:null})
+  eq(move(complete,{type:'roll'}).dice,move(original,{type:'roll'}).dice)
+ }
+ assert.throws(()=>move(original,{type:'friendly',index:RACES.length,seed:551}))
+ assert.throws(()=>move(move(original,{type:'roll'}),{type:'friendly',index:0,seed:551}))
+}
 function arenas(){
  const room=i=>new Contest(i,2026,1,[0,1,2]);
  const paint=room(3);eq(normalizeKey('Numpad7'),'Digit7');eq(new Set(bindings.flat()).size,15);
@@ -82,7 +98,7 @@ function arenas(){
  gates.players.forEach(p=>p.z=4);gates.input('KeyU',true);gates.advance(.51);eq(gates.scores,[-2,-2,2]);
  const push=room(7);Object.assign(push.players[0],{x:4,z:0});Object.assign(push.players[1],{x:5.7,z:0});
  push.input('KeyD',true);push.input('KeyQ',true);push.advance(.51);ok(push.players[1].out&&push.players[0].points===3);
- for(let i=3;i<8;i++)for(let skill=0;skill<3;skill++){
+ for(let i=3;i<RACES.length;i++)for(let skill=0;skill<3;skill++){
   const simulate=dt=>{
     let g=new Contest(i,5511,skill,[0,1,2],()=>{},skill);g.players.forEach(p=>p.bot=true);
     while(!g.done){g.advance(dt);g.events.length=0}
@@ -114,7 +130,7 @@ function campaigns(){
   }
   ok(E.validateSave(s));eq(s.turn,MODES[mode].rounds*3);eq(s.trace.length,6);
   eq(s.cups.length,calm?6:s.round);
-  if(!calm)eq(new Set(s.cups.slice(0,8).map(c=>c.type)).size,RACES.length);
+  if(!calm)eq(new Set(s.cups.slice(0,RACES.length).map(c=>c.type)).size,Math.min(s.cups.length,RACES.length));
   eq(s.projects.length,mode===0?6:0);
   if(record){
    fs.writeFileSync('qa/replay.json',JSON.stringify({initial,cmds,final:s}));
@@ -125,4 +141,4 @@ function campaigns(){
  eq(played.size,RACES.length);
  console.log('Verified',games,'full games,',actions,'actions,',live,'joint challenges. All modes, AI levels and calm rules.')
 }
-rules();maps();puzzles();arenas();campaigns();console.log('PASS');
+rules();maps();puzzles();friendly();arenas();campaigns();console.log('PASS');

@@ -103,9 +103,9 @@ export function tradePage(s,x){
  return panel('Предложить обмен',row('<span>Партнёр</span>'+s.p.filter(q=>q!==p).map(q=>btn('partner:'+q.id,esc(q.name),'',x.other===q.id?'primary grow':'dark grow')).join(''),'wrap')+
   frame(block(p,'give')+block(s.p[x.other],'take'))+note('Условия открыты. Обмен вступит в силу после подтверждения партнёром. Уровень и специализация причала сохраняются. Ресурсы должны помещаться в трюм.'),'wide',toolbar(s,'trade')+btn('offer','Показать предложение','trade','primary',!enabled(s,'trade')),'trade')
 }
-export function tradeConfirm(s,x){
+export function tradeConfirm(s,x,online){
  const side=(p,v)=>section('Передаёт '+player(p),row(gold(v.cash)+box(v.cargo)+wind(v.wind))+(v.i>=0?inline(BOARD[v.i].name+' · ур. '+s.tiles[v.i].level):''));
- return panel('Подтверждение сделки',inline('Передайте управление игроку '+player(s.p[x.other])+'. Внимательно проверьте обе стороны обмена.')+frame(side(E.cur(s),x.give)+side(s.p[x.other],x.take)),'',btn('decline','Отклонить','','dark')+btn('accept','Принять обмен','check','primary'),'trade')
+ return panel('Подтверждение сделки',inline((online?'Решение принимает ':'Передайте управление игроку ')+player(s.p[x.other])+'. Внимательно проверьте обе стороны обмена.')+frame(side(E.cur(s),x.give)+side(s.p[x.other],x.take)),'',btn('decline','Отклонить','','dark')+btn('accept','Принять обмен','check','primary'),'trade')
 }
 export function goalsPage(s){
  return panel('Патенты короны',inline('Кто первым выполнит условие, сразу получит '+star(8)+' и '+gold(40)+'. Каждую награду забирают один раз за партию.')+
@@ -152,10 +152,10 @@ export function reportPage(s){
   frame(s.report.players.map((t,i)=>section(player(s.p[i]),line('Очки в игре',t.points)+line('За состязание',star(t.prize))+line('Районов',t.influence)+line('За земли',star(t.merit))+line('Доход',gold(t.pay))+line('Проценты',gold(t.tax))+line('Всего очков',star(E.score(s,s.p[i]).total)))).join(''),'grid3')+
   note(s.campaign?'Впереди общий проект. Договоритесь о долях, а затем внесите каждый свою сумму втайне от соперников.':done?'Все шесть глав сыграны. Пора вручить корону.':'Следующий закон примут трое капитанов. На голосовании остальные отворачиваются от экрана.'),'wide',btn('log','Журнал','book','dark')+btn('council',s.campaign?'К общему проекту':done?'К финалу':'Собрать совет','crown','primary big'),'trophy')
 }
-export function votePage(s,reveal){
+export function votePage(s,reveal,online){
  const v=s.vote,p=s.p[v.ids[v.votes.length]];
  return panel('Совет капитанов',row(chip('Голос '+(v.votes.length+1)+' из 3')+player(p),'wrap')+
-  (!reveal?inline('Передайте управление этому капитану. Двое других отворачиваются. Голоса предыдущих игроков скрыты.')+btn('voteReveal','Я за экраном','eye','primary big'):
+  (!reveal?inline(online?(online.can?'Твой голос выбирает закон на следующую главу.':'Ожидаем голос этого капитана. Голоса откроются после решения всех троих.'):'Передайте управление этому капитану. Двое других отворачиваются. Голоса предыдущих игроков скрыты.')+btn('voteReveal',online?'Перейти к голосованию':'Я за экраном','eye','primary big'):
   inline('Выбери закон на следующую главу. Действие распространится на всех. После выбора экран закроется.')+v.opts.map((n,i)=>section(LAWS[n][0],LAWS[n][1]+btn('vote:'+i+':'+v.votes.length,'Голосовать','check','dark full'))).join('')),'','','crown')
 }
 export function practicePage(level,bots=[],cup=null){
@@ -165,17 +165,18 @@ export function practicePage(level,bots=[],cup=null){
  return panel('Испытания',
   row(tab(3,'Три игрока')+tab(2,'Двое + бот')+tab(1,'Я и два бота')+btn('keys:1','Проверить клавиши','toggle','dark'),'wrap')+
   row(['Лёгкое','Сложное','Мастер','Легенда'].map((label,i)=>btn('difficulty:'+i,label,'',(i===level?'primary':'dark')+' grow')).join(''),'wrap')+
-  '<div class="cupchoice">'+row(ic('trophy',25)+'<div class="grow"><h3>Кубок архипелага</h3><small>Серия арен с общим счётом</small></div>'+[3,5,8].map(n=>btn('cup:'+n,n+(n===3?' арены':' арен'),'','dark')).join(''),'wrap')+
+  '<div class="cupchoice">'+row(ic('trophy',25)+'<div class="grow"><h3>Кубок архипелага</h3><small>Серия арен с общим счётом</small></div>'+[3,5,8,13].map(n=>btn('cup:'+n,n+(n===3?' арены':' арен'),'','dark')).join(''),'wrap')+
   (cup?btn('standings',cup.results.length<cup.rounds.length?'Продолжить кубок · '+cup.results.length+' / '+cup.rounds.length:'Итоги кубка','flag','link full'):'')+'</div>'+
+  '<h3>Новинки · все играют одновременно</h3>'+frame([8,9,10,11,12].map(race).join(''),'grid5 festivalChoices')+
   '<h3>Общие арены</h3>'+frame([3,4,5,6,7,0,1,2].map(race).join(''),'grid4')+
   '<h3>Один за штурвалом</h3>'+frame(SOLO.map((test,i)=>btn('playTrial:0:'+i,test.name,test.icon,'dark practice')).join(''),'grid3')+
   '<small>Тренировки и кубок не влияют на партию. Сложность определяет и силу ботов.</small>','wide practicepanel',helpLink(4,'Об испытаниях')+btn('close','В меню','back','dark'),'swords')
 }
 
-export function projectPage(s,view=false){
+export function projectPage(s,view=false,online=null){
  const f=s.fund,c=E.chapter(s),[name,icon,goal,intro,gift]=PROJECTS[c-1],ix=f.bids.length,p=s.p[f.ids[ix]];
  const description=section(ic(icon)+' '+name,row(chip('Глава '+c)+chip('Цель · '+goal))+
-   '<p>'+intro+' За ящик засчитают 25 монет. Обсудите общий план и сделайте взносы по очереди, скрывая экран от соперников.</p>'+
+   '<p>'+intro+' За ящик засчитают 25 монет. Обсудите общий план и сделайте взносы по очереди. Суммы откроются после третьего взноса.</p>'+
    '<p class="gold">Общая награда при успехе · '+gift+'</p>');
  const terms='<p>При успехе каждые 20 вложенных монет дают 1 славу, максимум 12. За единственный самый большой взнос ещё 8 славы. При провале спишут половину обещанных монет с округлением вверх, ящики оставят в трюме.</p>';
  if(f.done){
@@ -186,7 +187,7 @@ export function projectPage(s,view=false){
    note('Слава за проект зависит от общей награды. Личные очки зависят от размера взноса.'),'wide',chip('Глава '+c+' / 6')+btn('projectDone',c===6?'К финалу':'Собрать совет','crown','primary big'),icon)
  }
  if(!view)return panel('Общий проект',description+terms+
-  '<p>Сейчас решает '+player(p)+'. Остальные отвернитесь.</p>'+
+  '<p>Сейчас решает '+player(p)+(online?'.</p>':'. Остальные отвернитесь.</p>')+
   btn('projectReveal','Открыть свой конверт','lock','primary big'),'','Взнос '+(ix+1)+' из 3','flag');
  const money=Math.min(p.cash,E.projectCap(s)),goods=Math.min(p.cargo,3);
  return panel('Тайный взнос',honor(s,p)+row(chip(name)+chip('Цель · '+goal),'wrap')+

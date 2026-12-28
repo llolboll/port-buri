@@ -1,3 +1,4 @@
+import {allowed} from './turn.js';
 import {Table} from './board.js';
 import {islandSpacing} from './islands.js';
 import * as E from './engine.js';
@@ -44,7 +45,7 @@ function notice(message,duration=3040){
  clearTimeout(toastID);pop.innerHTML='<div class="toast" role="status">'+esc(message)+'</div>';toastID=setTimeout(()=>pop.innerHTML='',duration)
 }
 let net;
-function store(){if(net?.guest)return;if(!lesson&&s){save('slot0',s);saveElapsed=0}}
+function store(){if(net?.active&&net.seat!==0)return;if(!lesson&&s){save('slot0',s);saveElapsed=0}}
 function fail(message){
  document.body.insertAdjacentHTML('beforeend','<section class="lost"><h2>Порт Бурь</h2><p>'+esc(message)+'</p>'+btn('reload','Перезапустить','refresh','primary big')+'</section>');
  document.querySelectorAll('.lost button').forEach(b=>b.onclick=()=>location.reload())
@@ -64,6 +65,7 @@ function remodal(body,key=''){
  layer.innerHTML=body;
  if(body){ui.setAttribute('inert','');map.setAttribute('inert','');layer.querySelector('button')?.focus({preventScroll:true})}
  else{ui.removeAttribute('inert');map.removeAttribute('inert')}
+ net?.refresh()
 }
 function clear(){
  watchKeys=null;activeDialog='';layer.innerHTML='';pop.innerHTML='';
@@ -77,7 +79,7 @@ function menu(next='home'){
  clear();busy=false;previewOnly=false;viewedEntry=null;mode=next;
  world.setMode('home');document.body.classList.remove('busy');world.canvas.style.cursor='auto';
  ui.innerHTML=mode==='home'?U.titleScreen(s&&s.phase!=='over',s,options):U.setup(pref);
- mixer.sync(true);drawOnce()
+ mixer.sync(true);drawOnce();net?.refresh()
 }
 function learn(){
  if(challenge||busy||lesson||mode!=='home')return;
@@ -92,27 +94,47 @@ function leaveLesson(start=false){
  clear();world.inspect=true;menu(start?'setup':'home')
 }
 function restoreDefaults(){previewOnly=false;viewedEntry=null;world.inspect=true;world.reset()}
-const botPace=()=>lesson?lesson.pace:options.botPace;
+function actingBot(){
+ const found=Bots.actor(s)
+ if(found)return found
+ const d=net?.status()
+ if(d?.away&&!d.r.offer&&['ready','course','land','manage','auction','project','vote'].includes(s.phase))
+  return {...s.p[d.actor],bot:true}
+ return null
+}
+const botPace=()=>lesson?lesson.pace:net?.status()?.away?Math.max(1,options.botPace):options.botPace;
 function advanceBot(){
- if(net?.guest)return;
- if(mode!=='board'||busy||previewOnly||activeDialog||challenge||!Bots.actor(s))return;
+ if(!net.canAdvance())return;
+ if(mode!=='board'||busy||previewOnly||activeDialog||challenge||!actingBot())return;
  botAt=Infinity;
- try{move(Bots.botTurn(s))}catch(e){
+ try{
+  let cmd=Bots.botTurn(s)
+  if(net.status()?.away){
+   if(['loan','sell','expedition'].includes(cmd.type))cmd={type:'end'}
+   if(cmd.type==='land'){
+    if(['risk','raid'].includes(cmd.what))cmd.what='pay'
+    if(cmd.what==='test')cmd.what='skip'
+   }
+  }
+  move(cmd)
+ }catch(e){
   if(__DEV__)console.warn('AI fallback',e);
-  const bot=Bots.actor(s);
+  if(net.active){botAt=performance.now()+2400;return}
+  const bot=actingBot();
   if(bot){bot.bot=false;play();notice('Управление переходит игроку '+bot.name)}
  }
 }
 function returnToMap(){
  previewOnly=false;viewedEntry=null;world.reset(false);play()
 }
-function play(){
+function play(){try{return renderBoard()}finally{net?.refresh()}}
+function renderBoard(){
  if(!s)return;mode='board';clear();mixer.sync(false);world.setMode('board');world.canvas.style.cursor='grab';
  ui.innerHTML=viewedEntry?BotUI.looking(s,viewedEntry):U.tableUI(s,options,world.inspect,previewOnly,busy);
  world.instant=still||options.motion===0||matchMedia('(prefers-reduced-motion: reduce)').matches;world.sync(s);drawOnce();
  if(viewedEntry){world.receipt(viewedEntry,true);return}
  if(busy||previewOnly)return;
- const bot=Bots.actor(s),last=BotUI.latest(s);
+ const bot=actingBot(),last=BotUI.latest(s);
  if(bot){
   const pace=botPace(),wait=BotUI.delay(s,pace,!!lesson);
   const el=$('.orders');el.classList.add('botpanel');el.innerHTML=BotUI.panelBody(s,bot,pace,wait);
@@ -147,15 +169,15 @@ function show(k,n=0){
  case 'standings':if(!cup)return;html=Party.cupPage(cup);break;
  case 'company':html=Party.company(s.p,crew.flags,crew.ai);break;
  case 'credits':html=G.credits();break;
- case 'saves':html=G.slotPage(s,[1,2,3].map(slot),!!s);break;
- case 'pause':html=G.pausePage(s);break;
+ case 'saves':html=G.slotPage(s,[1,2,3].map(slot),!!s&&!net.active);break;
+ case 'pause':html=G.pausePage(s,net.status());break;
  case 'portfolio':html=P.portfolio(s);break;
  case 'market':html=P.marketPage(s);break;
  case 'ship':html=P.shipPage(s);break;
  case 'contracts':html=P.contractsPage(s);break;
  case 'bank':html=P.bankPage(s);break;
  case 'trade':if(!deal)deal=prepDeal();html=P.tradePage(s,deal);break;
- case 'offer':html=P.tradeConfirm(s,deal);break;
+ case 'offer':html=P.tradeConfirm(s,deal,net.active);break;
  case 'goals':html=P.goalsPage(s);break;
  case 'atlas':html=P.atlasPage(s);break;
  case 'forecast':html=P.forecastPage(s);break;
@@ -165,8 +187,8 @@ function show(k,n=0){
  case 'tile':html=P.tilePage(s,n);break;
  case 'profile':html=P.profilePage(s,n);break;
  case 'report':html=P.reportPage(s);break;
- case 'project':html=P.projectPage(s,n===1);break;
- case 'vote':html=P.votePage(s,n===1);break;
+ case 'project':html=P.projectPage(s,n===1,net.status());break;
+ case 'vote':html=P.votePage(s,n===1,net.status());break;
  default:return
  }
  remodal(html,k);
@@ -178,7 +200,7 @@ function close(){
  if(activeDialog==='keys'&&mode==='home'||activeDialog==='standings')return show('practice');
  if(activeDialog==='offer'){if(!net.answer(false))show('trade');return}
  clear();
- if(mode==='board'&&!previewOnly&&Bots.actor(s))play()
+ if(mode==='board'&&!previewOnly&&actingBot())play()
 }
 function beginTest(test,training){
  if(challenge)return;
@@ -212,8 +234,15 @@ function finishAnim(){
 function move(cmd,remote=false,authoritative=null){
  if(busy||challenge||mode!=='board')return;
  if(!remote&&net.before(cmd))return;
- let prev=s,next=authoritative||E.act(s,cmd);const phase=prev.phase;
- s=next;net.changed(cmd);store();clear();let tell='';
+ let prev=s,source=s
+ const d=net.status()
+ if(!authoritative&&d?.away&&cmd.type!=='done'&&!d.r.offer){
+  source={...s,p:s.p.map(p=>p.id===d.actor?{...p,bot:true}:p)}
+ }
+ const next=authoritative||E.act(source,cmd)
+ if(source!==s)next.p[d.actor].bot=false
+ if(!authoritative&&net.commit(next,cmd))return
+ s=next;store();clear();let tell='';
  const anim=options.motion&&!still&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
  if(['roll','reroll'].includes(cmd.type)){
   fx('roll');if(anim){
@@ -239,7 +268,7 @@ function move(cmd,remote=false,authoritative=null){
  if(cmd.type==='end'&&s.phase==='ready'){
   tell='Следующий ход · '+E.cur(s).name;fx('step')
  }
- deal=null;play();if(tell&&!lesson&&s.phase!=='chapter'&&!Bots.actor(s))notice(tell,2480)
+ deal=null;play();if(tell&&!lesson&&s.phase!=='chapter'&&!actingBot())notice(tell,2480)
 }
 function newSession(){
  if(s)save('previous',s);
@@ -297,20 +326,22 @@ function command(str){
  if(challenge){if(a==='ch'&&!net.action(b,j,k))challenge.action(b,j,k);return}
  const p=s?E.cur(s):null;
  if(net.active&&['restore','load','company','applyCrew','newSession','import','new','store','storeNow'].includes(a))return notice('Сначала закрой сетевую комнату.');
- if(net.active&&a==='home'){if(net.guest){net.exit();return leaveNetwork()}net.exit()}
+ if(net.active&&a==='home')return net.exit()
+ if(net.active&&a==='roomMenu'){clear();net.refresh();return $('#netBar').click()}
+ if(!allowed(net.status(),a))return
  if(net.active&&a==='takeTest')return;
  if(a==='learn')return learn();
  if(a==='online'&&mode==='home')return $('#netBar').click();
  if(a==='leaveLesson')return leaveLesson();
  if(a==='lessonNew')return leaveLesson(true);
  if(a==='botNext')return advanceBot();
- if(a==='pace'&&[0,1,2].includes(i)&&mode==='board'&&Bots.actor(s)&&!activeDialog&&!previewOnly){
+ if(a==='pace'&&[0,1,2].includes(i)&&mode==='board'&&actingBot()&&!activeDialog&&!previewOnly){
   if(lesson)lesson.pace=i;else{options.botPace=i;save('options',options)}
   return play()
  }
  if(lesson&&s.phase!=='race'&&!['close','sound','fs',Lesson.instruction(s,activeDialog)[1]].includes(str))return;
  if(a==='close')return close();
- if(mode==='board'&&Bots.actor(s)&&['roll','reroll','crew','repay','loan','move','land','raidOk','bid','end','endNow','takeTest','build','sell','sellNow','tech','marketDo','order','trade','partner','offer','accept','expedition','sail','council','vote','voteReveal','invest','projectReveal'].includes(a))return;
+ if(mode==='board'&&actingBot()&&['roll','reroll','crew','repay','loan','move','land','raidOk','bid','end','endNow','takeTest','build','sell','sellNow','tech','marketDo','order','trade','partner','offer','accept','expedition','sail','council','vote','voteReveal','invest','projectReveal'].includes(a))return;
  if(a==='fs')return fullscreen();
  if(a==='sound'||a==='music'){options[a]=!options[a];return optionsChange()}
  if(a==='set'){options[b]=j;quality();return optionsChange()}
@@ -409,7 +440,7 @@ function command(str){
  show(a,Number.isInteger(i)?i:0)
 }
 function dispatch(str){
- try{command(str);drawOnce()}catch(e){notice(e.message||'Это действие сейчас недоступно.');if(__DEV__)console.warn('Action',str,e.message)}
+ try{command(str);drawOnce()}catch(e){notice(e.message||'Это действие сейчас недоступно.');if(__DEV__)console.warn('Action',str,e.message)}finally{net?.refresh()}
 }
 function closeTool(){if(mode==='board'&&s?.phase==='course')world.previewRoute();pop.querySelector('.popup')?.remove();$$('.haven.hover').forEach(el=>el.classList.remove('hover'))}
 function tooltip(e,t){
@@ -458,7 +489,7 @@ function bind(){
   if(e.target.closest('input,textarea,select'))return;
   if(e.code==='KeyF')dispatch('fs');else if(e.code==='KeyM')dispatch('sound');
   if(mode==='board'&&!activeDialog){
-   if(e.code==='Space'&&!previewOnly&&(Bots.actor(s)||s.phase==='ready')){e.preventDefault();dispatch(Bots.actor(s)?'botNext':'roll')}
+   if(e.code==='Space'&&!previewOnly&&(actingBot()||s.phase==='ready')){e.preventDefault();dispatch(actingBot()?'botNext':'roll')}
    if(e.code==='KeyR'){if(viewedEntry)world.receipt(viewedEntry,true);else world.reset(previewOnly);drawOnce()}
   }
  });
@@ -474,7 +505,7 @@ function frame(now){
  requestAnimationFrame(frame);
  let elapsed=now-ms;if(document.hidden||elapsed<1000/options.fps-.85)return;
  ms=now;let dt=Math.min(.135,elapsed/1000);
- if(mode==='board'&&!activeDialog&&!busy&&!challenge&&!previewOnly&&Bots.actor(s)&&performance.now()>=botAt)advanceBot();
+ if(mode==='board'&&!activeDialog&&!busy&&!challenge&&!previewOnly&&actingBot()&&performance.now()>=botAt)advanceBot();
  if(!still&&mode==='board'&&activeDialog!=='pause'&&!challenge?.paused&&s.phase!=='over'){
   playedAt+=Math.min(1,elapsed/1000);
   if(playedAt>=1){s.time++;playedAt-=1;if(++saveElapsed>=30)store()}
@@ -500,21 +531,31 @@ function frame(now){
 }
 import {network} from './network.js';
 export function run(){
- net=network(()=>({mode,lesson,s,busy,challenge,dialog:activeDialog}),dispatch,{
+ net=network(()=>({mode,lesson,s,busy,challenge,preview:previewOnly,dialog:activeDialog}),dispatch,{
   valid:E.validateSave,move,play,notice,quit:leaveNetwork,validate:cmd=>E.act(s,cmd),
+  friendly:index=>{
+   const d=net.status()
+   if(!d?.host||!d.access||d.r.offer||s.phase!=='ready'||busy||challenge||activeDialog||previewOnly)return false
+   move({type:'friendly',index,seed:1+seed()%2147483645},true)
+   return true
+  },
   checkTrade:d=>E.tradeCheck(s,d),accepts:d=>Bots.accepts(s,d),offer:d=>{deal=d;show('offer')},
   sync(next,cmd){
    const first=mode!=='board'
    resetRemote()
    if(first)restoreDefaults()
    if(!first&&['roll','reroll','move'].includes(cmd?.type))move(cmd,true,next)
-   else{s=next;play()}
+   else{s=next;store();play()}
   }
  });
  try{
   world=new Table(canvas);bind();quality();menu();world.draw(.016);
   if(__DEV__){
-   window.portQA={get game(){return s},get world(){return world},get trial(){return challenge},get pref(){return pref},get opt(){return options},get dialog(){return activeDialog},call:dispatch,move,show,play,menu,
+   window.portQA={get online(){
+    const d=net.status()
+    if(!d)return null
+    return {seat:d.seat,host:d.host,leader:d.leader,can:d.can,actor:d.actor,access:d.access,epoch:d.r.epoch,rev:d.r.rev,clock:d.r.clock,goal:d.r.goal,events:d.r.events.length,roster:d.r.roster.map(x=>x.length===36?'here':x)}
+   },get game(){return s},get world(){return world},get trial(){return challenge},get pref(){return pref},get opt(){return options},get dialog(){return activeDialog},call:dispatch,move,show,play,menu,
     create:(mode=0,seed=6641)=>{s=E.createGame(['Рубин','Лазурь','Янтарь'],[0,2,3],mode,seed);store();play()},runTest:training,redraw:()=>world.draw(.01),
     load:v=>{if(!E.validateSave(v))throw Error('bad test fixture');restoreDefaults();s=v;play()},tick:t=>{if(challenge)for(let f=0;f<t;f+=.025)challenge.tick(.025);world.draw(.036)}
    }
@@ -530,6 +571,6 @@ function resetRemote(){
  clearTimeout(auto);world.moving=null;busy=false;previewOnly=false;viewedEntry=null;deal=null;
  challenge?.channel?.dispose();challenge=null;document.body.classList.remove('testing','busy');clear()
 }
-function leaveNetwork(msg){
- resetRemote();s=slot(0);history.replaceState(null,'',location.pathname);menu();if(msg)notice(msg)
+function leaveNetwork(msg,preserve=false){
+ resetRemote();s=slot(0);if(!preserve)history.replaceState(null,'',location.pathname+location.search);menu();if(msg)notice(msg)
 }

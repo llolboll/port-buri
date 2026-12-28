@@ -10,27 +10,50 @@ export function inviteCode(hash){
  const code=roomCode(new URLSearchParams(hash.slice(1)).get('join')||'')
  return validCode(code)?code:null
 }
-async function rpc(method,body,closing=false){
- const controller=new AbortController()
- const timer=setTimeout(()=>controller.abort(),9000)
+
+// Keys stay on the device and never travel in invitations or Realtime broadcasts.
+const prefix='buri.27.seat.'
+function read(id){
+ for(const area of ['localStorage','sessionStorage']){
+  try{const item=JSON.parse(window[area].getItem(prefix+id));if(item)return item}catch{}
+ }
+ return null
+}
+export const remembered=code=>validCode(code)&&read(code)
+export function recent(){
+ const code=read('recent')
+ return remembered(code)?code:null
+}
+export function remember(r){
+ for(const area of ['localStorage','sessionStorage']){
+  try{
+   const db=window[area]
+   db.setItem(prefix+r.code,JSON.stringify({key:r.key,seat:r.seat}))
+   db.setItem(prefix+'recent',JSON.stringify(r.code))
+   return area==='localStorage'
+  }catch{}
+ }
+ return false
+}
+export function forget(code){
+ if(!validCode(code))return
+ for(const area of ['localStorage','sessionStorage']){
+  try{
+   const db=window[area]
+   db.removeItem(prefix+code)
+   if(db.getItem(prefix+'recent')===JSON.stringify(code))db.removeItem(prefix+'recent')
+  }catch{}
+ }
+}
+export async function voyage(credentials,op,data={}){
+ const {code,key,tab,epoch,rev}=credentials
+ const request={op,code,key,tab,epoch,rev,...data}
+ const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),op==='create'||op==='enter'?16000:6800)
  try{
-  const res=await fetch(url+method,{method:'POST',headers:{apikey,'Content-Type':'application/json'},
-   body:JSON.stringify(body),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',
-   signal:controller.signal,keepalive:closing})
-  if(!res.ok)throw Error('Ошибка службы комнат ('+res.status+')')
-  if(!closing)return await res.json()
+  const res=await fetch(url+'voyage',{method:'POST',headers:{apikey,'Content-Type':'application/json'},
+   body:JSON.stringify({request}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',
+   signal:abort.signal,keepalive:op==='detach'})
+  if(!res.ok)throw Error('Служба комнат · '+res.status)
+  return await res.json()
  }finally{clearTimeout(timer)}
-}
-const isId=s=>typeof s==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(s)
-export async function register(){
- const room=await rpc('open_room',{})
- if(!room||!validCode(room.code)||!room.code.startsWith('P')||!isId(room.endpoint)||!isId(room.token))throw Error('Комната временно недоступна')
- return room
-}
-export async function find(code){
- const endpoint=await rpc('find_room',{invitation:code})
- return isId(endpoint)?endpoint:null
-}
-export function revoke(token){
- if(isId(token))return rpc('close_room',{token},true).catch(()=>{})
 }

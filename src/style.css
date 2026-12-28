@@ -407,3 +407,55 @@ hr{border:none;border-top:1px solid var(--line);margin:.2rem 0}.total{font-size:
 
 @media(max-height:740px){.menu{margin-top:1.15rem;gap:.45rem}.homebox .emblem{max-height:62px}.splash .homebox h1{font-size:clamp(38px,7vh,60px)}}
 @media(max-height:595px){.homebox .emblem,.splash .bl{display:none}}
+
+/* Who has the helm */
+#netRoster{display:grid;gap:4px;margin:.65rem 0}
+#netRoster>div{display:flex;align-items:center;gap:10px;font-size:14px;padding:5px 10px;background:#082333;color:var(--pc);border-radius:8px}
+#netRoster b,.turnNumber{display:grid;place-items:center;flex:none;color:#082439;background:var(--pc);font:900 1.28rem Manrope;width:2.28em;height:2.28em;border-radius:50%}
+#netRoster b{width:24px;height:24px;font-size:13px}
+#netRoster strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+#netRoster span{color:#eaf4ea;font-size:13px}
+#netBox{max-height:94vh;overscroll-behavior:contain}
+#netBox #stopRoom,#netBox #confirmClose{color:#ffac98}
+#netBox .netButtons{gap:7px;margin-top:16px}
+#netBar.canAct{color:#fff3bc;border-color:#ffe098}
+.identified .pname{min-width:0}
+.orders .identified{flex:none}
+.orders .identified .pname small{font-size:.87rem;font-weight:800;letter-spacing:.045em;text-transform:uppercase;color:#d2e7ec}
+.orders .identified .pname b{font-size:1.35rem}
+.orders.ownTurn{border-color:var(--pc);box-shadow:0 0 0 2px color-mix(in srgb,var(--pc) 20%,transparent),var(--shadow)}
+.orders.ownTurn .actor{background:linear-gradient(108deg,color-mix(in srgb,var(--pc) 22%,#143141),#0b2735)}
+.orders.ownTurn .pname small{color:#fff1b7}
+.orders.observing{border-color:#72949e96}
+.orders.observing .turnNumber{background:#0b2838;color:var(--pc);border:2px solid currentColor}
+.watchTurn,.dialogTurn,.roundOwner{display:flex;align-items:center;justify-content:center;gap:.56em;color:#d5e8ec;background:#234657;padding:.6rem 1rem;font-weight:800;font-size:.95rem;flex:none}
+.dialogTurn{color:var(--pc);font-size:1rem}
+.roundOwner{color:var(--seat);background:#102e40}
+.ahead>.roundOwner{border:1px solid #fff3;border-radius:9px;padding:.43rem .68rem}
+.crewcell.localSeat:not(.acting){border-bottom-color:var(--pc)}
+button[data-locked]:disabled,input[data-locked]:disabled,select[data-locked]:disabled{opacity:.72!important;filter:grayscale(1)!important;box-shadow:none!important;text-shadow:none!important;cursor:not-allowed!important}
+button[data-locked].primary:disabled,.orders button[data-locked].big:disabled{background:#24404d!important;color:#b9c9d0!important;border-color:#64818b!important;filter:none!important;opacity:.86!important;transform:none!important}
+button[data-locked].primary:disabled .i{color:inherit}
+@media(max-height:700px){#netBox{padding:18px 24px}#netBox h2{margin:4px 0;font-size:28px}#netBox p,#netBox small{margin:6px 0}#roomCode{font-size:19px;margin:6px 0}#netBox button{padding:6px 10px;min-height:36px;font-size:13px}.watchTurn{padding:.44rem}.orders .identified .pname b{font-size:1.18rem}.turnNumber{font-size:1.12rem}}
+@media(max-width:1100px){.ahead>.roundOwner{font-size:.85rem;max-width:23vw;text-align:center}.ahead h2{font-size:1.32rem}}
+
+.festivalChoices{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.54rem}
+.festivalChoices .practice{background:linear-gradient(145deg,#175263,#103946);border:1px solid #5cc5b87d;color:#fff4d6;min-width:0;padding-inline:.38rem}
+.festivalChoices .practice .i{color:#74e9d4}
+.festivalChoices .practice:hover{border-color:var(--gold);background:#21647a}
+.competitor.myCaptain{border-color:var(--pc);box-shadow:0 0 0 2px var(--pc),0 6px 26px #01131c9c}
+.competitor.myCaptain .avatarRank{background:var(--pc);color:#082239}
+.competitor.onFire .sk{color:#ffb776;background:#96362490;padding:.12rem .45rem;border-radius:4px}
+.ahead .meter{min-width:0;text-align:center}
+@media(max-width:1050px){.festivalChoices{grid-template-columns:repeat(3,minmax(0,1fr))}.competitor.myCaptain .do{font-size:.77rem}.ahead{gap:.65rem}}
+@media(max-width:825px){.ahead h2{font-size:1.13rem}.ahead .meter{font-size:.96rem}.ahead>.roundOwner{max-width:21vw}}
+
+#netBox button[hidden]{display:none}
+#netBox select{width:100%;margin:1rem 0;font:800 16px Manrope;color:#ffe4a6;background:#082636;border:1px solid #c09d64;border-radius:10px;padding:.72rem .9rem}
+#netBox .netDescription{padding:1rem;border-radius:12px;background:#082333;color:#cdeee9;line-height:1.55}
+#netBox button:disabled{opacity:.54;filter:grayscale(1);cursor:not-allowed}
+#netBox #arcadeRoom{color:#93f5df;border-color:#4db8b5;background:#0d3d48}
+#netBox #arcadeRoom:disabled{color:#d2ddda}
+#netBox:has(#roomLink){width:min(535px,95vw)}
+#netBox:has(#roomLink) button{padding-inline:11px}
+@media(max-height:760px){#netBox:has(#roomLink){padding:20px 24px}#netBox:has(#roomLink) h2{margin:5px 0}}

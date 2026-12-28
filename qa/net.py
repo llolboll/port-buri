@@ -16,10 +16,11 @@ else:
 with sync_playwright() as pw:
  b=pw.chromium.launch(headless=True,args=['--enable-unsafe-swiftshader','--disable-background-timer-throttling'])
  pages=[]
- def page(path,w=1200,h=750):
-  p=b.new_page(viewport={'width':w,'height':h},device_scale_factor=1)
+ def page(path,w=1200,h=750,ctx=None):
+  ctx=ctx or b.new_context(viewport={'width':w,'height':h},device_scale_factor=1)
+  p=ctx.new_page()
   pages.append(p)
-  p.set_default_timeout(45000)
+  p.set_default_timeout(82000)
   p.on('console',lambda msg:print('console',msg.text[:120]) if msg.type=='error' else None)
   p.on('pageerror',lambda e:print('PAGEERROR',str(e)[:160]))
   p.add_init_script("localStorage.setItem('buri.1.options',JSON.stringify({quality:0,sound:false,music:false}));navigator.mediaDevices.getDisplayMedia=()=>{throw Error('capture forbidden')}")
@@ -29,7 +30,7 @@ with sync_playwright() as pw:
   h=page(url)
   expect(h.locator('[data-act=online]')).to_be_visible(timeout=50000)
   h.wait_for_timeout(900)
-  h.screenshot(path='qa/start26.png')
+  if not live:h.screenshot(path='qa/start27.png')
   h.click('[data-act=online]')
   h.click('#newRoom')
   h.click('[data-act=start]')
@@ -41,7 +42,7 @@ with sync_playwright() as pw:
   link=h.input_value('#roomLink')
   assert re.fullmatch(r'https://llolboll.github.io/port-buri/#join=P[A-F0-9]{12}',link)
   print('Created link')
-  h.screenshot(path='qa/room26.png')
+  if not live:h.screenshot(path='qa/room27.png')
   invitation=url+'#'+link.split('#')[1]
   g=page(invitation)
   expect(g.locator('#joinRoom')).to_be_visible(timeout=30000)
@@ -58,8 +59,47 @@ with sync_playwright() as pw:
    assert h.evaluate('portQA.world.yaw')!=g.evaluate('portQA.world.yaw')
    print('Camera OK')
   g.wait_for_timeout(500)
-  g.screenshot(path='qa/guest26.png')
+  if live:
+   # No dev hooks. Use only visible buttons to start a match and change the leader.
+   h.click('#netBar');h.click('#arcadeRoom')
+   h.select_option('#roomArena','10')
+   h.click('#goArena')
+   for p in (h,g,z):expect(p.locator('[data-act="ch:start"]')).to_be_visible(timeout=72000)
+   expect(g.locator('[data-act="ch:start"]')).to_be_disabled()
+   h.click('[data-act="ch:start"]')
+   for p in (h,g,z):expect(p.locator('.myCaptain')).to_be_visible(timeout=48000)
+   g.keyboard.down('d')
+   g.wait_for_timeout(700)
+   g.keyboard.up('d')
+   old=h.context
+   h.close()
+   expect(g.locator('[data-act="ch:pause"]')).to_be_enabled(timeout=53000)
+   g.click('[data-act="ch:pause"]')
+   expect(z.locator('[data-act="ch:resume"]')).to_be_disabled(timeout=43000)
+   h=page(invitation,ctx=old)
+   expect(h.locator('#joinRoom')).to_contain_text('Вернуться за игрока №1',timeout=65000)
+   h.click('#joinRoom')
+   expect(h.locator('[data-act="ch:resume"]')).to_be_visible(timeout=62000)
+   expect(h.locator('[data-act="ch:resume"]')).to_be_disabled()
+   for selector in ('.competitor .pts','#arenaStatus'):
+    assert h.locator(selector).all_text_contents()==g.locator(selector).all_text_contents()==z.locator(selector).all_text_contents()
+   print('Live arena agreed on return after leader transfer')
+   g.click('[data-act="ch:quit"]');g.click('[data-act="ch:giveup"]');g.click('[data-act="ch:finish"]')
+   for p in (h,g,z):expect(p.locator('.crewcell.acting')).to_be_visible(timeout=57000)
   actor=h.locator('.crewcell.acting').first.get_attribute('data-act')
+  for i,p in enumerate((h,g,z)):
+   if i==int(actor[-1]):
+    expect(p.locator('.actor.identified')).to_contain_text('Твой ход')
+    expect(p.locator('[data-act=roll]')).to_be_enabled()
+   else:
+    expect(p.locator('.actor.identified')).to_contain_text('Сейчас ходит')
+    expect(p.locator('[data-act=roll]')).to_be_disabled()
+    p.keyboard.press('Space')
+    if not live:assert p.evaluate('portQA.game.phase')=='ready'
+  captain=int(actor[-1])
+  [h,g,z][captain].screenshot(path='qa/'+('live-turn' if live else 'guest27')+'.png')
+  [h,g,z][1 if captain==0 else 0].screenshot(path='qa/'+('live-wait' if live else 'observer27')+'.png')
+  print('Only the actor can roll')
   [h,g,z][int(actor[-1])].click('[data-act=roll]')
   for p in (h,g,z):expect(p.locator('.orders.phase-course')).to_be_visible(timeout=35000)
   print('Roll OK')
@@ -90,7 +130,8 @@ with sync_playwright() as pw:
   expect(h.locator('#netBar')).to_be_visible(timeout=18000)
   h.click('#netBar')
   h.click('#stopRoom')
-  expect(g.locator('[data-act=online]')).to_be_visible(timeout=17000)
+  h.click('#confirmClose')
+  expect(g.locator('[data-act=online]')).to_be_visible(timeout=45000)
   print('PASS')
  except Exception:
   for p in pages:

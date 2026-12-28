@@ -30,7 +30,7 @@ export function titleScreen(has,s,settings){
   row(btn('saves','Сохранения','save','link')+btn('settings','Настройки','toggle','link'),'center')+'</div></div>'+
   row(ib('sound',settings.sound?'volume':'mute','Звук')+ib('fs','fullscreen','На весь экран'),'tr')+
   row(ic('users',17)+'<span>1–3 игрока за одним экраном или по сети</span>','bl')+
-  '<span class="version">2.6</span></div>'
+  '<span class="version">2.7</span></div>'
 }
 export function setup(pref){
  const mode=MODES[pref.mode];
@@ -191,4 +191,3 @@ export function tableUI(s,settings,priceMode,viewOnly=false,busy=false){
  if(viewOnly)return '<div class="explore">'+row(btn('view','К игре','back','primary')+ib('prices','coin','Цены и пошлины')+ib('reset','compass','Вернуть камеру')+'<small>Тяни мышью для перемещения · Колесо меняет масштаб · Правая кнопка поворачивает карту.</small>','wrap')+'</div>';
  return header(s,settings)+actions(s,busy)+foot(s,priceMode)
 }
-
