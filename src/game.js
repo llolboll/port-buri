@@ -43,7 +43,8 @@ let auto,world,still=__DEV__&&location.hash==='#still',ms=performance.now(),save
 function notice(message,duration=3040){
  clearTimeout(toastID);pop.innerHTML='<div class="toast" role="status">'+esc(message)+'</div>';toastID=setTimeout(()=>pop.innerHTML='',duration)
 }
-function store(){if(!lesson&&s){save('slot0',s);saveElapsed=0}}
+let net;
+function store(){if(net?.guest)return;if(!lesson&&s){save('slot0',s);saveElapsed=0}}
 function fail(message){
  document.body.insertAdjacentHTML('beforeend','<section class="lost"><h2>Порт Бурь</h2><p>'+esc(message)+'</p>'+btn('reload','Перезапустить','refresh','primary big')+'</section>');
  document.querySelectorAll('.lost button').forEach(b=>b.onclick=()=>location.reload())
@@ -93,6 +94,7 @@ function leaveLesson(start=false){
 function restoreDefaults(){previewOnly=false;viewedEntry=null;world.inspect=true;world.reset()}
 const botPace=()=>lesson?lesson.pace:options.botPace;
 function advanceBot(){
+ if(net?.guest)return;
  if(mode!=='board'||busy||previewOnly||activeDialog||challenge||!Bots.actor(s))return;
  botAt=Infinity;
  try{move(Bots.botTurn(s))}catch(e){
@@ -174,7 +176,7 @@ function show(k,n=0){
 function close(){
  if(lesson)return play();
  if(activeDialog==='keys'&&mode==='home'||activeDialog==='standings')return show('practice');
- if(activeDialog==='offer'){show('trade');return}
+ if(activeDialog==='offer'){if(!net.answer(false))show('trade');return}
  clear();
  if(mode==='board'&&!previewOnly&&Bots.actor(s))play()
 }
@@ -190,7 +192,7 @@ function beginTest(test,training){
     if(value){cup.results.push(value.scores);save('cup',cup)}
     menu();show('standings')
    }else if(training){menu();show('practice')}else if(value){try{move(value)}catch(e){play();notice(e.message)}}
- },fx,training,s);
+ },fx,training,s,net.active?net.seat:null);net.watch(challenge);
  ui.setAttribute('inert','');map.setAttribute('inert','')
 }
 function training(i,multi){
@@ -207,10 +209,11 @@ function toss(d){
 function finishAnim(){
  clearTimeout(auto);world.moving=null;busy=false;document.body.classList.remove('busy');play()
 }
-function move(cmd){
+function move(cmd,remote=false,authoritative=null){
  if(busy||challenge||mode!=='board')return;
- let prev=s,next=E.act(s,cmd);const phase=prev.phase;
- s=next;store();clear();let tell='';
+ if(!remote&&net.before(cmd))return;
+ let prev=s,next=authoritative||E.act(s,cmd);const phase=prev.phase;
+ s=next;net.changed(cmd);store();clear();let tell='';
  const anim=options.motion&&!still&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
  if(['roll','reroll'].includes(cmd.type)){
   fx('roll');if(anim){
@@ -291,8 +294,11 @@ function fundUpdate(){
 function command(str){
  if(!str||busy)return;
  const [a,b,c,d]=str.split(':'),i=+b,j=+c,k=+d;
- if(challenge){if(a==='ch')challenge.action(b,j,k);return}
+ if(challenge){if(a==='ch'&&!net.action(b,j,k))challenge.action(b,j,k);return}
  const p=s?E.cur(s):null;
+ if(net.active&&['restore','load','company','applyCrew','newSession','import','new','store','storeNow'].includes(a))return notice('Сначала закрой сетевую комнату.');
+ if(net.active&&a==='home'){if(net.guest){net.exit();return leaveNetwork()}net.exit()}
+ if(net.active&&a==='takeTest')return;
  if(a==='learn')return learn();
  if(a==='online'&&mode==='home')return $('#netBar').click();
  if(a==='leaveLesson')return leaveLesson();
@@ -394,9 +400,9 @@ function command(str){
  if(a==='marketDo')return move({type:'market',q:i});
  if(a==='order')return move({type:'order',i,id:j});
  if(a==='trade'||a==='partner'){deal=prepDeal(a==='trade'?undefined:i);return show('trade')}
- if(a==='decline'){deal=null;clear();return notice('Обмен отклонён. Приказ сохранён.')}
- if(a==='offer'){tradeRead();if(s.p[deal.other].bot){if(Bots.accepts(s,deal))return move(deal);return notice('Бот отклонил обмен. Предложи ему больше. Приказ сохранён.')}return show('offer')}
- if(a==='accept')return move(deal);
+ if(a==='decline'){if(net.answer(false))return;deal=null;clear();return notice('Обмен отклонён. Приказ сохранён.')}
+ if(a==='offer'){tradeRead();if(net.offer(deal))return;if(s.p[deal.other].bot){if(Bots.accepts(s,deal))return move(deal);return notice('Бот отклонил обмен. Предложи ему больше. Приказ сохранён.')}return show('offer')}
+ if(a==='accept'&&!net.answer(true))return move(deal);
  if(a==='expedition')return confirmText('Поход · '+SOLO[s.expedition].name,'Стоимость · один приказ и 1 ветер. '+SOLO[s.expedition].desc+' Награда за победу · '+gold(E.stageReward(s).cash)+' '+star(E.stageReward(s).vp)+'.','sail','Отправиться');
  if(a==='sail')return move({type:'expedition'});
  if(a==='pause'){store();return show('pause')}
@@ -445,7 +451,7 @@ function bind(){
   }
   if(challenge){
    if((challenge.phase==='live'&&/^Numpad|^Digit/.test(e.code))||['Space','Enter','ArrowLeft','ArrowRight','Backspace','Escape'].includes(e.code))e.preventDefault();
-   if(!e.repeat)challenge.key(e);return
+   if(!e.repeat&&!net.key(e,true))challenge.key(e);return
   }
   if(e.repeat||busy)return;
   if(e.code==='Escape'){e.preventDefault();pause();return}
@@ -456,10 +462,10 @@ function bind(){
    if(e.code==='KeyR'){if(viewedEntry)world.receipt(viewedEntry,true);else world.reset(previewOnly);drawOnce()}
   }
  });
- document.addEventListener('keyup',e=>{if(watchKeys)watchKeys(e.code,false);challenge?.release(e)});
+ document.addEventListener('keyup',e=>{if(watchKeys)watchKeys(e.code,false);if(!net.key(e,false))challenge?.release(e)});
  window.addEventListener('resize',()=>{world.updateSize();world.position();world.measure();world.dirty=true;challenge?.resize();drawOnce()});
- window.addEventListener('blur',()=>{if(watchKeys)watchKeys();if(challenge?.phase==='live'&&!challenge.paused)challenge.pause()});
- document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='board')store();if(document.hidden&&challenge&&!challenge.paused)challenge.pause();ms=performance.now()});
+ window.addEventListener('blur',()=>{if(watchKeys)watchKeys();if(!net.active&&challenge?.phase==='live'&&!challenge.paused)challenge.pause()});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='board')store();if(!net.active&&document.hidden&&challenge&&!challenge.paused)challenge.pause();ms=performance.now()});
  window.addEventListener('pagehide',()=>{if(mode==='board')store()});
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();store();fail('Потеряно графическое устройство. Перезапусти игру и понизь детализацию в настройках.')});
 }
@@ -486,7 +492,7 @@ function frame(now){
   if(f>=1)finishAnim()
  }
  if(still)return;
- if(challenge)challenge.tick(dt);
+ if(challenge)net.tick(challenge,dt);
  const stop=challenge?challenge.phase!=='live'||challenge.paused||!['road','action'].includes(challenge.mode):!!activeDialog||mode==='setup';
  if(!stop||world.moving||world.dirty||world.renderer.shadowMap.needsUpdate){
   world.draw(options.motion===0&&!challenge?0:dt);world.dirty=false
@@ -494,7 +500,17 @@ function frame(now){
 }
 import {network} from './network.js';
 export function run(){
- network(()=>({mode,lesson,s,busy,challenge,dialog:activeDialog,partner:deal?.other}),dispatch);
+ net=network(()=>({mode,lesson,s,busy,challenge,dialog:activeDialog}),dispatch,{
+  valid:E.validateSave,move,play,notice,quit:leaveNetwork,validate:cmd=>E.act(s,cmd),
+  checkTrade:d=>E.tradeCheck(s,d),accepts:d=>Bots.accepts(s,d),offer:d=>{deal=d;show('offer')},
+  sync(next,cmd){
+   const first=mode!=='board'
+   resetRemote()
+   if(first)restoreDefaults()
+   if(!first&&['roll','reroll','move'].includes(cmd?.type))move(cmd,true,next)
+   else{s=next;play()}
+  }
+ });
  try{
   world=new Table(canvas);bind();quality();menu();world.draw(.016);
   if(__DEV__){
@@ -508,4 +524,12 @@ export function run(){
   sendHost('ready');
   if(!safeStored)notice('Сохранения недоступны. Используй экспорт партии в файл.')
  }catch(e){console.error(e);fail('Не удалось включить 3D. Включи аппаратное ускорение в Edge или Chrome и открой HTML-версию игры.')}
+}
+
+function resetRemote(){
+ clearTimeout(auto);world.moving=null;busy=false;previewOnly=false;viewedEntry=null;deal=null;
+ challenge?.channel?.dispose();challenge=null;document.body.classList.remove('testing','busy');clear()
+}
+function leaveNetwork(msg){
+ resetRemote();s=slot(0);history.replaceState(null,'',location.pathname);menu();if(msg)notice(msg)
 }

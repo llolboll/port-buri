@@ -1,8 +1,9 @@
 // A browser publishable key only. Room codes are issued by the database.
 const url='https://ywsqlujlsodhirilehiw.supabase.co/rest/v1/rpc/'
-const apikey='sb_publishable_cLFDprVz3D-sW2jjpvQIDg_B6MadMDe'
+export const realtime='wss://ywsqlujlsodhirilehiw.supabase.co/realtime/v1'
+export const apikey='sb_publishable_cLFDprVz3D-sW2jjpvQIDg_B6MadMDe'
 export const site='https://llolboll.github.io/port-buri/'
-export const validCode=code=>/^P?[0-9A-F]{12}$/.test(code)
+export const validCode=code=>/^P[0-9A-F]{12}$/.test(code)
 export const roomCode=value=>value.trim().toUpperCase().replace(/[\s-]/g,'')
 export const prettyCode=code=>code.replace(/^(P?)(....)(....)(....)$/,(_,p,a,b,c)=>(p?'P-':'')+a+'-'+b+'-'+c)
 export function inviteCode(hash){

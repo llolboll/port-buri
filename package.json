@@ -1,7 +1,7 @@
 {
   "name": "port-bur",
   "private": true,
-  "version": "2.5.0",
+  "version": "2.6.0",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
@@ -12,8 +12,8 @@
     "@fontsource/cormorant-garamond": "6.0.1",
     "@fontsource/manrope": "6.0.0",
     "@fontsource/unbounded": "6.0.1",
+    "@supabase/realtime-js": "^2.121.0",
     "esbuild": "0.25.12",
-    "peerjs": "^1.5.5",
     "three": "0.180.0"
   }
 }

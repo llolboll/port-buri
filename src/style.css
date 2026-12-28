@@ -380,14 +380,14 @@ hr{border:none;border-top:1px solid var(--line);margin:.2rem 0}.total{font-size:
 .menu .networkGame{background:#0d4653;border-color:#509ea0;color:#c5f6ea;font-weight:800}
 .menu .networkGame:hover{background:#185963}
 .invited{background:radial-gradient(ellipse at 50% 30%,#115460,#031822 76%)}
-.invited #sea{display:none}
+
 #netBar,#netBox button{display:inline-flex;align-items:center;justify-content:center;min-height:42px;background:#133e49;color:#ffe4a6;border:1px solid #b59963;border-radius:12px;padding:9px 16px;font:800 14px Manrope;cursor:pointer}
 #netBar{position:fixed;left:var(--pad);bottom:calc(var(--bottom) + 10px);z-index:11;box-shadow:0 3px 12px #03192155}
 #netBar:before{content:'';width:8px;height:8px;background:#8bf4d2;border-radius:50%;box-shadow:0 0 0 4px #79efd61a;margin-right:10px}
 #netBar[hidden],#netBox:not([open]){display:none}
 #netBox{margin:auto;width:min(488px,94vw);padding:clamp(20px,3vw,34px);background:linear-gradient(145deg,#103e4a,#081e2e 80%);box-shadow:0 28px 95px #0007;color:#fff4d6;border:1px solid #cfa660;border-radius:22px;font:16px/1.6 Manrope;user-select:text}
 #netBox::backdrop{background:#00131cc4}
-.invited #netBox::backdrop{background:transparent}
+
 #netBox header{display:flex;align-items:center;gap:8px;letter-spacing:2px;font-size:12px;text-transform:uppercase;font-weight:800;color:#ffd98e}
 #netBox h2{margin:15px 0 12px;font-size:clamp(30px,3vw,38px)}
 #netBox p{font-size:15px}
@@ -401,9 +401,9 @@ hr{border:none;border-top:1px solid var(--line);margin:.2rem 0}.total{font-size:
 #netBox .netPrimary{background:linear-gradient(#ffdf94,#efb850);border-color:#ffdc89;color:#3b250c}
 #netBox .netMinor{background:none;color:#b7d0d5;border-color:transparent;padding-inline:5px;font-weight:700}
 #netBar:hover,#netBox button:hover{filter:brightness(1.13)}
-#netBox:has(video){width:100vw;height:100vh;max-width:none;max-height:none;padding:0;border:0;border-radius:0;text-align:center;background:#082631}
-#netBox video{display:block;width:100%;height:calc(100vh - 52px);object-fit:contain}
-#netBox footer{display:inline;margin-right:24px}
-#netBox #leaveRoom{margin-top:5px}
+
+
+
+
 @media(max-height:740px){.menu{margin-top:1.15rem;gap:.45rem}.homebox .emblem{max-height:62px}.splash .homebox h1{font-size:clamp(38px,7vh,60px)}}
 @media(max-height:595px){.homebox .emblem,.splash .bl{display:none}}

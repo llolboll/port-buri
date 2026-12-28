@@ -30,7 +30,8 @@ export function instructions(test,mode,s){
  }
 }
 export class Challenge{
- constructor(world,test,people,finish,fx,practice=false,s=null){
+ constructor(world,test,people,finish,fx,practice=false,s=null,seat=null){
+  this.seat=seat;
   this.w=world;this.holder=$('#layer');this.t=test;this.people=people;this.finish=finish;this.fx=fx;this.practice=practice;
   this.s=s;this.multi=test.ids.length>1;this.captains=test.ids.map(id=>people[id]);
   this.mode=this.multi?(test.type>=3?'action':['road','shots','react'][test.type]):['road','flags','lock','pipe','shots','load'][test.type];
@@ -41,6 +42,7 @@ export class Challenge{
  }
  keys(j,full=false){
   if(this.ai[j])return 'Бот';
+  if(this.multi&&this.seat!==null){if(this.controls[j]!==this.seat)return 'Другой капитан';return this.mode==='action'?'WASD · пробел':this.mode==='road'?'A · D':'Пробел'}
   if(!this.multi)return this.mode==='road'?keycap('A')+' '+keycap('D')+' или '+keycap('←')+' '+keycap('→'):this.mode==='shots'?keycap('Пробел'):'';
   const i=this.controls[j];return this.mode==='action'?keyNames[i].slice(0,4).map(keycap).join(' ')+' · '+keycap(keyNames[i][4]):this.mode==='road'?labels[i].map(keycap).join(' '):keycap(keyNames[i][4])
  }
