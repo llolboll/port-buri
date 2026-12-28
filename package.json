@@ -1,0 +1,19 @@
+{
+  "name": "port-bur",
+  "private": true,
+  "version": "2.5.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node qa/test.mjs"
+  },
+  "dependencies": {
+    "@fontsource/alegreya": "6.0.1",
+    "@fontsource/cormorant-garamond": "6.0.1",
+    "@fontsource/manrope": "6.0.0",
+    "@fontsource/unbounded": "6.0.1",
+    "esbuild": "0.25.12",
+    "peerjs": "^1.5.5",
+    "three": "0.180.0"
+  }
+}
