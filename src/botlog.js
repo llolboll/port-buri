@@ -1,3 +1,4 @@
+import {outlook,latestEvent} from './hazards.js';
 import {RELICS} from './relics.js';
 import {BOARD, EVENTS, GUILDS, SOLO, RACES, TECH, CHARTERS, PROJECTS} from './data.js';
 
@@ -75,7 +76,12 @@ export function recordBots(prev,s,x,prices){
  if(!p.bot)return;
  const receipt=(...args)=>add(id,...args);
  switch(x.type){
- case 'item':receipt('event',i,'Использовал реликвию',RELICS[x.j].name+' · '+RELICS[x.j].desc);break
+ case 'respond':{
+   const h=outlook(prev),e=latestEvent(s),result=e.die?' · выпало '+e.die:''
+   receipt('event',e.site,h.name+' · '+(e.won?'справился':'потери'),e.title+result+' · '+e.result,h.name+' · '+e.result)
+   break
+  }
+  case 'item':receipt('event',i,'Использовал реликвию',RELICS[x.j].name+' · '+RELICS[x.j].desc);break
  case 'roll':case 'reroll':{
   const [a,c]=s.dice;
   receipt('roll',-1,x.type==='roll'?'Бросил кубики':'Перебросил кубики','Выпало '+a+' и '+c+' · Сумма '+(a+c));break

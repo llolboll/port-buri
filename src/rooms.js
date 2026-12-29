@@ -67,7 +67,7 @@ export function forget(code){
 }
 export async function voyage(credentials,op,data={}){
  const {code,key,tab,epoch,rev}=credentials
- const request={op,code,key,tab,epoch,rev,client:3,...data}
+ const request={op,code,key,tab,epoch,rev,client:3,tempest:1,...data}
  const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),op==='create'||op==='enter'?16000:6800)
  try{
   const res=await fetch(url+'voyage',{method:'POST',headers:{apikey,'Content-Type':'application/json'},

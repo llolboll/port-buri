@@ -137,7 +137,10 @@ export class Lookout{
  }
  board(dt){
   const w=this.w,i=this.index,ship=w.ships[i].g,p=w.state.p[i]
-  const origin=ship.position,target=w.islands[p.pos]
+  const peril=i===w.state.active&&w.threat&&w.state.phase==='danger'&&!w.moving
+  const remote=peril&&w.raidSite>=0&&w.raidSite!==p.pos
+  const target=w.islands[remote?w.raidSite:p.pos]
+  const origin=remote?{x:target.x,y:.02,z:target.z+4.4}:ship.position
   const motion=w.moving?.id===i?w.moving:null
   let heading=angle(target.x-origin.x,target.z-origin.z)
   if(motion){
@@ -158,10 +161,14 @@ export class Lookout{
    const leave=clamp(1-motion.t*3.35,0,1),arrive=clamp(1-(motion.steps-motion.t)*3.35,0,1)
    this.berth.z+=(first.i===0?4.7:4.08)*leave*leave+pad*arrive*arrive
   }
+  if(peril){
+   const hazard=w.eventScene.position
+   this.angle=angle((target.x+hazard.x)*.5-this.berth.x,target.z-this.berth.z)
+  }
   this.takeDeck(this.berth,i,false,motion?1:0)
   this.hidden=[ship]
   this.cam.position.x-=S(this.angle)*.52;this.cam.position.z+=C(this.angle)*.52
-  const text=motion?'В пути · '+BOARD[p.pos].name:BOARD[p.pos].name
+  const text=remote?'Дозор · '+BOARD[w.raidSite].name:motion?'В пути · '+BOARD[p.pos].name:BOARD[p.pos].name
   set(this.island,text)
   return motion?-.08:0
  }

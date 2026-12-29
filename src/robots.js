@@ -38,6 +38,7 @@ export function decide(s){
       if(!value&&E.control(s,t.g)<0)score+=1.3;
      }
      if(kind==='other')score-=penalty;
+      if(o.danger&&p.wind-o.wind<2&&p.cash<38)score-=2.2;
      if(E.shippingFree(s)&&s.orders.some(a=>a.g>=0&&a.qty<=p.cargo&&(a.g===t.g||o.i===0)))score+=3;
      if(kind==='trial')score+=1.7;
      if(t.type==='dock'&&E.sum(p.tech)<5)score+=1.3
@@ -46,6 +47,17 @@ export function decide(s){
    }).sort((a,b)=>b.score-a.score);
    if(!s.rerolled&&candidates[0].score<3.51&&p.wind>0&&r()<.65)return {type:'reroll'};
    return {type:'move',n:candidates[0].o.n}
+  }
+  case 'danger':{
+   const {threshold,loss,plans}=E.dangerOptions(s)
+   const chance=(7-threshold)/6
+   const damage=loss.cash+loss.cargo*26+loss.wind*17+(loss.part>=0?135:0)+(loss.port>=0?142:0)
+   const options=plans.filter(x=>x.allowed).map(x=>({
+    choice:x.type,value:(x.type==='defend'?21:0)-x.cash-x.cargo*25-x.wind*(p.wind<3?26:13)
+   }))
+   options.push({choice:'risk',value:chance*81-(1-chance)*damage*(hard?1.18:.82)})
+   const answer=chaos?choice(options):tops(options,x=>x.value+r()*14)
+   return {type:'respond',choice:answer.choice,at:s.turn}
   }
   case 'land':{
    let what;
@@ -128,7 +140,7 @@ export function actor(s){
  if(s.phase==='project'&&!s.fund.done)id=s.fund.ids[s.fund.bids.length];
  else if(s.phase==='vote')id=s.vote.ids[s.vote.votes.length];
  else if(s.phase==='auction')id=s.auction.at;
- else if(['ready','course','land','manage'].includes(s.phase))id=s.active;
+ else if(['ready','course','danger','land','manage'].includes(s.phase))id=s.active;
  else if(s.phase==='trial'&&s.test.ids.every(i=>s.p[i].bot))id=s.active;
  return s.p[id]?.bot?s.p[id]:null
 }

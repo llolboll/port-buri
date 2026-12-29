@@ -1,3 +1,4 @@
+import {outlook,eventAt,latestEvent} from './hazards.js'
 import {face} from './crews.js'
 import {RELICS,findAt,isGrand,shrine} from './relics.js';
 import {ic,emblem} from './icons.js';
@@ -24,7 +25,7 @@ export const tileInfo=(s,i,here=false)=>{
 export const helpLink=(id,txt='Что делать?')=>btn('rules:'+id,txt,'info','link');
 export function titleScreen(has,s,settings){
  return '<div class="splash"><div class="homebox">'+emblem()+'<h1>Порт Бурь</h1><p class="tagline">Три капитана. Одна корона.</p><div class="menu">'+
-  (has?btn('continue','Продолжить','play','primary big')+'<div class="resume">Раунд '+s.round+' из '+MODES[s.mode].rounds+' · '+esc(E.cur(s).name)+'</div>':'')+
+  (has?btn('continue','Продолжить','play','primary big')+'<div class="resume">'+(s.tempest?'Бурные воды · ':'')+'Раунд '+s.round+' из '+MODES[s.mode].rounds+' · '+esc(E.cur(s).name)+'</div>':'')+
   btn('new','Новая партия','wheel',has?'dark big':'primary big')+
   btn('online','Играть по сети','users','dark networkGame')+
   btn('learn','Пройти обучение','compass','dark trylesson')+
@@ -32,7 +33,40 @@ export function titleScreen(has,s,settings){
   row(btn('saves','Сохранения','save','link')+btn('settings','Настройки','toggle','link'),'center')+'</div></div>'+
   row(ib('sound',settings.sound?'volume':'mute','Звук')+ib('fs','fullscreen','На весь экран'),'tr')+
   row(ic('users',17)+'<span>1–3 игрока за одним экраном или по сети</span>','bl')+
-  '<span class="version">'+(document.body.dataset.graphics==='cpu'?'3D на процессоре · ':'')+'3.1</span></div>'
+  '<span class="version">'+(document.body.dataset.graphics==='cpu'?'3D на процессоре · ':'')+'3.2</span></div>'
+}
+function watersPicker(active){
+ return '<div class="watersPicker" role="group" aria-label="Режим партии">'+
+  '<button type="button" data-act="waters:0" aria-pressed="'+!active+'">'+ic('anchor',23)+'<span><b>Классика</b><small>Обычные правила</small></span></button>'+
+  '<button type="button" data-act="waters:1" aria-pressed="'+!!active+'">'+ic('vortex',26)+'<span><b>Бурные воды</b><small>Торнадо, грозы, пираты, цунами и набеги на острова</small></span></button></div>'
+}
+function warning(s,short=false){
+ const h=outlook(s)
+ if(!h)return ''
+ return '<button data-act="forecast" class="dangerNotice '+(short?'slim':'')+'">'+ic(h.icon,23)+
+  '<span><b>'+h.name+'</b><small>'+h.warning+'</small></span>'+ic('info',16)+'</button>'
+}
+function dangerPanel(s){
+ const {h,threshold,fort,part,plans,penalty}=E.dangerOptions(s)
+ const site=h.target>=0?'«'+BOARD[h.target].name+'» · ур. '+s.tiles[h.target].level:'Переход +'+s.tempest.crossing.n+' · '+BOARD[E.cur(s).pos].name
+ const safe=plans.map(plan=>btn('respond:'+plan.type+':'+s.turn,
+  '<b>'+plan.name+'</b><small>'+(plan.cash?gold('−'+plan.cash):'')+(plan.cargo?box('−'+plan.cargo):'')+(plan.wind?wind('−'+plan.wind):'')+(plan.type==='defend'?star('+1'):'')+' · '+(plan.allowed?'Без риска':'Не хватает')+'</small>',
+  plan.type==='defend'?'shield':'anchor','dark relief full',!plan.allowed)).join('')
+ return '<div class="threatHeadline">'+ic(h.icon,31)+'<div><small>'+site+'</small><h2>'+h.name+'</h2></div></div>'+
+  '<p>'+h.body+'</p><div class="riskBox">'+
+   '<strong>'+ic('die',19)+' Бросок на '+threshold+'–6</strong>'+
+   '<div>Успех '+gold('+18')+star('+3')+'</div><div class="riskLoss">Провал · '+penalty+'</div>'+
+   '<small>'+(part?TECH[h.perk].name+' · бонус +'+part:'Бонус за улучшение «'+TECH[h.perk].name+'»')+(fort?' · форт +1':'')+'</small></div>'+
+  btn('respond:risk:'+s.turn,h.risk,'die','primary full riskAction')+
+  '<small class="orLine">Или гарантированная защита</small>'+safe
+}
+function dangerReceipt(s){
+ const entry=latestEvent(s)
+ if(!entry)return ''
+ const h=eventAt(s)
+ return '<div role="status" class="dangerResult '+(entry.won?'reliefWin':'reliefLost')+'">'+
+  (entry.die?die(entry.die):ic('shield',22))+'<span><b>'+h.name+' · '+(entry.die?(entry.won?'Успех':'Потери'):'Защита')+
+  '</b><small>'+esc(entry.result)+'</small></span></div>'
 }
 export function setup(pref){
  const mode=MODES[pref.mode];
@@ -44,15 +78,16 @@ export function setup(pref){
      row(ib('job:'+i+':-1','left','Предыдущая роль','quiet')+'<b>'+job.name+'</b>'+ib('job:'+i+':1','right','Следующая роль','quiet'),'between job')+'<p>'+job.desc+'</p></div>'
   }).join('')+'</div><div class="grid3 modes">'+MODES.map((m,i)=>btn('mode:'+i,'<b>'+m.title+'</b><small>'+m.rounds+' раундов · '+m.time+' · '+m.level+'</small>',i===pref.mode?'check':'','mode '+(i===pref.mode?'sel':''))).join('')+'</div>'+
   '<div class="chooseChart"><span>'+ic('compass',19)+' Архипелаг</span>'+[28,36,60].map((n,i)=>btn('chartSize:'+n,['Малый · 28','Классика · 36','Дальние моря · 60'][i],pref.chartSize===n?'check':'',pref.chartSize===n?'primary':'dark')).join('')+'</div>'+
+  watersPicker(pref.tempest)+
   row('<label class="inline"><input type="checkbox" id="calm" '+(pref.calm?'checked':'')+'> Упор на головоломки</label><span class="grow"></span><small>'+mode.level+' · 6 глав</small>'+btn('start','Начать игру','ship','primary big'),'wrap setupfoot')+
   '<p class="note">'+(pref.calm?'В одиночных испытаниях будут только задачи без таймера. Общие состязания — на меткость.':'После каждого раунда все трое играют на одной арене. Кнопки «Игрок» и «Бот» меняют управление.')+'</p></div></div>'
 }
 export function header(s,settings,viewOnly){
- let w=WEATHERS[s.weather];
+ const h=outlook(s),w=h||WEATHERS[s.weather];
  return '<div class="topline decktop">'+
   row(ib('pause','more','Меню и пауза')+'<button class="logoround" data-act="score">'+(s.tutorial?'<b>Обучение</b><small>Раунд 1 из 1</small>':'<b>Раунд '+s.round+' <em>/ '+MODES[s.mode].rounds+'</em></b><small>Глава '+E.chapter(s)+' из 6</small>')+'</button>','navtitle')+
   captainList(s)+
-  '<button class="season" data-act="forecast" title="Погода, закон и проект">'+ic(w.icon,24)+'<span><b>'+w.name+'</b><small>'+(s.law<0?'Прогноз и совет':LAWS[s.law][0])+'</small></span></button>'+
+  '<button class="season" data-act="forecast" title="Сводка с маяка">'+ic(w.icon,24)+'<span><b>'+w.name+'</b><small>'+(h?'Бурные воды':s.law<0?'Прогноз и совет':LAWS[s.law][0])+'</small></span></button>'+
   row(ib('sound',settings.sound?'volume':'mute','Звук','hideS')+btn('rules:0','Правила','book','dark howto')+ib('fs','fullscreen','На весь экран','hideS')+ib('pause','pause','Пауза'), 'headerbuttons')+'</div>'
 }
 export function captainList(s){
@@ -104,7 +139,7 @@ function routeRow(s,o){
  const j=findAt(s,o.i)
  if(j>=0)hint='✦ '+RELICS[j].name
  let extra=(o.current?' · течение':'')+(o.fee?' · путь −'+o.fee:'')+(o.lap?' · круг +'+E.lapIncome(s):'');
- return '<button data-act="move:'+o.n+'" data-route="'+o.i+'" style="--gc:'+col+'" class="route '+(!o.offset?'standard':'')+'"><b>+'+o.n+'</b><span class="grow"><b>'+t.name+'</b><small>'+hint+extra+'</small></span>'+(o.wind?wind(o.wind):'')+take+'</button>'
+ return '<button data-act="move:'+o.n+'" data-route="'+o.i+'" style="--gc:'+col+'" class="route '+(o.danger?'unsafe ':s.tempest?'clearWater ':'')+(!o.offset?'standard':'')+'"><b>+'+o.n+'</b><span class="grow"><b>'+(o.danger?ic(outlook(s).icon,15):s.tempest?ic('shield',14):'')+t.name+'</b><small>'+hint+extra+'</small></span>'+(o.wind?wind(o.wind):'')+take+'</button>'
 }
 function die(n){return '<span class="die face'+n+'">'+Array.from({length:9},(_,i)=>'<i class="'+([[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]][n]?.includes(i)?'dot':'')+'"></i>').join('')+'</span>'}
 export const dice=(d)=>'<div class="dice">'+d.map(die).join('')+'</div>';
@@ -161,16 +196,18 @@ export function actions(s,busy){
   title='Сейчас ходит';
   body='<h2>Брось два кубика</h2><p>Потом выбери, сколько островов пройти. Подойдёт любой из кубиков или их сумма.</p>'+
    btn('roll','Бросить кубики','die','primary big full')+
-   items(s,p)+tip(isGrand(s)&&s.turn<=3?'Золотая звезда отмечает тайник с реликвией. Остановись на таком острове и забери её.':quickTip(s))+
+   warning(s)+items(s,p)+tip(isGrand(s)&&s.turn<=3?'Золотая звезда отмечает тайник с реликвией. Остановись на таком острове и забери её.':quickTip(s))+
    '<div class="weather">'+ic(w.icon,24)+'<span><b>'+w.name+'</b><small>'+w.desc+'</small></span></div>'+
    row(btn('portfolio','Владения','anchor','dark grow')+btn('contracts','Заказы','file','dark grow'),'center')+
    btn('atlas',isGrand(s)?'Карта и тайники':'Как читать карту','compass','link full')
  }else if(s.phase==='course'){
   title='Выбирает путь';
   body=row(dice(s.dice)+btn('reroll',s.rerolled?'Перебросил':p.wind||s.law===5?'Переброс '+(s.law===5?'':wind(1)):'Нет ветра','refresh','link',s.rerolled||(!p.wind&&s.law!==5)),'between')+'<h2>Куда плывём?</h2>'+
-   items(s,p)+'<small>Выбери маршрут справа или остров с золотой меткой. '+(p.job===2&&s.weather!==3?'Штурман сдвигает курс бесплатно.':wind('')+' нужен для сдвига на шаг.')+'</small><div class="routelist">'+E.courses(s).map(o=>routeRow(s,o)).join('')+'</div>'
+   warning(s,true)+items(s,p)+'<small>'+(s.tempest?'Щит — безопасный путь. Красный знак — угроза. ':'Выбери маршрут справа или остров с золотой меткой. ')+(p.job===2&&s.weather!==3?'Штурман сдвигает курс бесплатно.':wind('')+' нужен для сдвига на шаг.')+'</small><div class="routelist">'+E.courses(s).map(o=>routeRow(s,o)).join('')+'</div>'
+ }else if(s.phase==='danger'){
+  title='Решение капитана';body=dangerPanel(s)
  }else if(s.phase==='land'){
-  title='Прибытие';body=(s.found>=0?'<div class="treasure">'+ic('star',18)+' '+esc(s.info)+'</div>':'')+offer(s)
+  title='Прибытие';body=dangerReceipt(s)+(s.found>=0?'<div class="treasure">'+ic('star',18)+' '+esc(s.info)+'</div>':'')+offer(s)
  }else if(s.phase==='auction'){
   let a=s.auction,top=a.top>=0?s.p[a.top]:null,p=s.p[a.at];title='Открытые торги';
   body='<h2>'+BOARD[a.i].name+'</h2>'+line('Номинал',gold(BOARD[a.i].price))+line('Ставка',top?player(top)+' '+gold(a.price):'Пока нет')+

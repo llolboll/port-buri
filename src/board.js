@@ -1,3 +1,4 @@
+import {setHazard} from './storm-art.js'
 import * as T from 'three';
 import {PI,TAU,S,C,clamp,Kit,tree,ship,house,flag,lit,dark,brass,edge,sail,timber,wood,plank,paint} from './art.js';
 import {World,paintShips,shadow,haze} from './world.js';
@@ -119,7 +120,8 @@ export class Table extends World{
  fit(){
   const {left,right,top,bottom}=this.gui||{left:10,right:296,top:68,bottom:56};
   let usable=Math.max(this.width*.41,this.width-left-right),vh=Math.max(200,this.height-top-bottom);
-  const a=this.full?1.013:.94;
+  const closeUp=this.threat&&this.state?.phase==='danger'&&!this.full&&!this.moving&&!this.focusOnly&&this.inspectIsland==null;
+  const a=this.full?1.013:closeUp?.536:.94;
   this.goalPitch=clamp(a+(this.tilt||0),.481,1.5);
   if(this.moving){
    const m=this.moving;
@@ -127,7 +129,7 @@ export class Table extends World{
   }else if(!this.lock||this.instant)this.pitch=this.goalPitch;
   const s=this.state;if(!s||!this.islands)return;
   const watching=this.watchIsland!=null&&!this.full&&!this.focusOnly;
-  const pos=this.inspectIsland??(watching?this.watchIsland:cur(s).pos),overview=this.full||!watching&&!this.focusOnly&&['land','manage','auction','chapter','project','vote','over'].includes(s.phase);
+  const pos=this.inspectIsland??(watching?this.watchIsland:this.threat&&this.raidSite>=0&&!this.focusOnly?this.raidSite:cur(s).pos),overview=this.full||!watching&&!this.focusOnly&&['land','manage','auction','chapter','project','vote','over'].includes(s.phase);
   const all=this.islands,range=i=>all[(i+this.n)%this.n];
   let picks=all;
   if(this.focusOnly&&!this.full)picks=[range(pos)];
@@ -152,7 +154,10 @@ export class Table extends World{
   if(!overview)px=Math.min(px,usable/(this.focusOnly?23.95:watching?37:34.2),vh/(this.focusOnly?15.7:watching?23:22.3));
   let xx=(lo+hi)*.5,zz=(minz+maxz)*.5+.369;
   let x=xx*ca+zz*sa,z=zz*ca-xx*sa;
-  if(this.moving){
+  if(closeUp){
+   const t=this.islands[pos];x=t.x+2.58;z=t.z+.49
+   px=Math.min(usable/23.6,vh/14.5)
+  }else if(this.moving){
    const m=this.moving,at=m.from+m.t;
    const v=this.travelPoint(at),future=this.travelPoint(Math.min(m.from+m.steps,at+.096));v.lerp(future,.345);
    const nearby=Math.min(usable/30.1,vh/19.68);
@@ -207,6 +212,7 @@ export class Table extends World{
   this.moves=s.phase==='course'?courses(s):[];
   this.water.material.uniforms.storm.value=([2,3,7].includes(s.weather)?.8:.072);
   this.water.material.uniforms.night.value=chapter(s)===5?.657:0;
+  setHazard(this,s);
   const key=s.tiles.map(b=>b.owner+','+b.level+','+b.branch).join('/');
   if(key!==this.modelKey){
    this.modelKey=key;
@@ -247,14 +253,15 @@ export class Table extends World{
   let opts=this.moves||[];this.previewRoute();
   this.el.innerHTML=BOARD.slice(0,this.n).map(t=>{
    const b=s.tiles[t.i],focus=cur(s).pos===t.i,route=opts.find(l=>l.i===t.i);
-   const col=route?'#ffde87':b.owner<0?t.g<0?'#ffe9ac':GUILDS[t.g].hue:COLORS[b.owner];
-   this.lights[t.i].visible=!!(route||focus);this.lights[t.i].material.color.set(col);
+   const raided=this.threat?.target===t.i;
+   const col=route?.danger||raided?'#ff7258':route?'#ffde87':b.owner<0?t.g<0?'#ffe9ac':GUILDS[t.g].hue:COLORS[b.owner];
+   this.lights[t.i].visible=!!(route||focus||raided);this.lights[t.i].material.color.set(col);
    let val=b.owner<0?cardPrice(s,t.i):rent(s,t.i);
    let kind={wonder:'Реликвия',clash:'Все трое',trial:'Арена',start:'Старт',market:'Торг',event:'Событие',dock:'Верфь'}[t.type]||'';
    let text=t.g<0?'<span class="stoptype">'+kind+'</span>':this.inspect?(b.owner===s.active?ic('flag',12)+(s.p[s.active].bot?'Бот '+(s.active+1):'Мой'):(b.owner<0?ic('coin',12):'−')+val):b.owner>=0?('♦'.repeat(b.level)):'№ '+t.i;
    const cache=s.caches?.includes(t.i)
-   let badge=route?'<strong class="lnum">'+(route.wind?ic('wind',13):'')+'+'+route.n+'</strong>':text;
-   return '<button data-tile="'+t.i+'" class="haven '+(t.type==='wonder'?'landmark ':'')+(cache?'hascache ':'')+(t.g<0?'special ':'')+(route?'option ':'')+(focus?'here ':'')+(b.owner>=0?'claimed':'')+'" style="--h:'+col+'" aria-label="'+t.i+'. '+t.name+'"><span class="seltag"><span class="mapname">'+t.name+'</span><span class="tagcost">'+badge+'</span></span></button>'
+   let badge=route?'<strong class="lnum">'+(route.danger?ic(this.threat.icon,15):s.tempest?ic('shield',14):'')+(route.wind?ic('wind',13):'')+'+'+route.n+'</strong>':raided?ic('raid',14)+' Набег':text;
+   return '<button data-tile="'+t.i+'" class="haven '+(raided?'raidTarget ':'')+(route?.danger?'unsafe ':'')+(t.type==='wonder'?'landmark ':'')+(cache?'hascache ':'')+(t.g<0?'special ':'')+(route?'option ':'')+(focus?'here ':'')+(b.owner>=0?'claimed':'')+'" style="--h:'+col+'" aria-label="'+t.i+'. '+t.name+(route?.danger?' · '+this.threat.name:raided?' · Набег':'')+'"><span class="seltag"><span class="mapname">'+t.name+'</span><span class="tagcost">'+badge+'</span></span></button>'
   }).join('')+s.p.map((p,i)=>'<div aria-hidden="true" class="shipbadge '+(i===s.active?'on':'')+'" style="--h:'+COLORS[i]+'">'+(i+1)+'</div>').join('');
   this.stops=[...this.el.querySelectorAll('.haven')];this.boatLabels=[...this.el.querySelectorAll('.shipbadge')];
   this.project()
@@ -325,6 +332,7 @@ export class Table extends World{
    this.position();this.project();this.dirty=true
   }else if(this.moving)this.project();
   const tm=this.time;
+  if(this.eventScene?.visible&&!this.instant)this.eventScene.userData.animate(tm)
   if(this.marker.visible)this.marker.material.opacity=.8+.18*S(tm*4.18);
   for(let [i,{g,boat,ring,glow,wake}] of this.ships.entries()){
    let on=i===this.state.active;const v=this.shipAt(i);g.position.copy(v);

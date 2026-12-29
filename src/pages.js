@@ -1,3 +1,4 @@
+import {outlook,eventAt} from './hazards.js'
 import {RELICS,findAt,shrine} from './relics.js';
 import * as E from './engine.js';
 import {ic} from './icons.js';
@@ -128,9 +129,19 @@ export function profilePage(s,i){
   section('Корабль',TECH.map((t,i)=>line(t.name,p.tech[i]+'/2')).join('')+line('Потрачено походов',p.sailed+'/'+(1+(p.tech[3]?1:0)))+line('Выкуп в этой главе',p.raided?'Был':'Не было')))+
   (owned.length?row(owned.map(t=>btn('tile:'+t.i,t.name+' · '+s.tiles[t.i].level,'house','dark')).join(''),'wrap'):note('Причалов пока нет.')),'wide',btn('score','Подсчёт очков','chart','dark')+helpLink(3),'ship')
 }
+function stormForecast(s){
+ if(!s.tempest)return ''
+ const h=outlook(s),turns=MODES[s.mode].rounds-s.round
+ const future=Array.from({length:Math.min(3,turns)},(_,j)=>{
+  const r=s.round+j+1,t=eventAt(s,r)
+  return line('Раунд '+r,ic(t.icon,17)+' '+t.name)
+ }).join('')
+ return section(ic(h.icon,22)+' Бурные воды · '+h.name,
+  '<b>'+h.warning+'</b><p>'+h.rule+'</p>'+line('Поможет',ic(TECH[h.perk].icon,16)+' '+TECH[h.perk].name)+future+helpLink(8,'Как защититься'))
+}
 export function forecastPage(s){
  let w=WEATHERS[s.weather],l=LAWS[s.law];
- return panel('Сводка с маяка',section(ic(w.icon)+' '+w.name,w.desc)+
+ return panel('Сводка с маяка',stormForecast(s)+section(ic(w.icon)+' '+w.name,w.desc)+
   section(l?'Закон · '+l[0]:'Совет капитанов',l?l[1]:'В конце главы каждый тайно проголосует за один из двух законов. Победит большинство.')+
   line('Глава '+E.chapter(s),CHAPTERS[E.chapter(s)-1])+line('Раунд главы',E.within(s)+' / '+MODES[s.mode].len)+
   line('Впереди',RACES[s.calm?1:(E.chapter(s)-1)%3].name)+
@@ -142,10 +153,12 @@ export function logPage(s){
 }
 export function scorePage(s,done=false){
  const rank=E.ranking(s),champ=s.p[rank[0].id],same=rank.filter(a=>['total','vp','cash','contracts'].every(t=>rank[0][t]===a[t]));
+ const countThreats=id=>{const a=s.tempest.history.filter(e=>(s.first+e.turn-1)%3===id);return a.filter(e=>e.won).length+' из '+a.length}
  let table=frame(rank.map((v,i)=>{
   let p=s.p[v.id];
   return '<div class="sheet scorecard" style="--pc:'+COLORS[p.id]+'">'+row(chip((i+1)+' место')+player(p),'wrap')+'<div class="total">'+star(v.total)+'</div>'+
   line('Слава',v.vp)+line('Причалы',v.estate)+line('Полные районы',v.district)+line('Корабль',v.tech)+line('Запасы',v.resources)+line('Долг',v.debt?'−'+v.debt:'0')+
+  (s.tempest?line('Угроз отражено',countThreats(v.id)):'')+
   (done?'<hr>'+line('Побед',p.stat.wins)+line('Заказов',p.stat.orders)+line('Монеты',p.cash):btn('profile:'+p.id,'Подробнее','info','link'))+'</div>'
  }).join(''),'grid3 scorecards');
  let lead=done?'<div class="winner">'+ic('trophy',51)+'<h2>'+(same.length>1?'Корона разделена':'Победитель · '+esc(champ.name))+'</h2><p>'+MODES[s.mode].title+' · '+s.round+' раундов · '+dt(s.time,true)+'</p></div>':'';

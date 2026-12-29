@@ -11,7 +11,7 @@ export function decision(s,leader=s.active){
  if(s.phase==='chapter'||s.phase==='race')return leader
  return s.active
 }
-const moves=new Set('item roll reroll crew repay loan move land raidOk bid end endNow takeTest build sell sellNow tech marketDo order trade partner offer accept decline expedition sail council vote voteReveal invest projectReveal fundMoney projectDone projectBack'.split(' '))
+const moves=new Set('respond item roll reroll crew repay loan move land raidOk bid end endNow takeTest build sell sellNow tech marketDo order trade partner offer accept decline expedition sail council vote voteReveal invest projectReveal fundMoney projectDone projectBack'.split(' '))
 export function allowed(d,name){
  if(!d)return true
  if(name==='botNext'||name==='pace')return d.host&&d.access
@@ -93,7 +93,7 @@ export function identify(state,d){
    caption('.newfoot .latest','Ход №'+(role+1)+' · '+p.name+' · ты за №'+(d.seat+1))
   }
   if(d&&!acting&&!busy&&!orders.classList.contains('botpanel')){
-   const phrases={ready:'Ожидаем бросок',course:'Выбор маршрута',land:'Решение на острове',auction:'Ожидаем ставку',manage:'Приказы капитана',vote:'Голосование',chapter:'Итоги главы',project:'Общий проект'}
+   const phrases={danger:'Выбор защиты',ready:'Ожидаем бросок',course:'Выбор маршрута',land:'Решение на острове',auction:'Ожидаем ставку',manage:'Приказы капитана',vote:'Голосование',chapter:'Итоги главы',project:'Общий проект'}
    const title=d.r.offer?'Обмен на рассмотрении':phrases[s.phase]||'Ожидаем решение'
    const label=d.disconnected?'Возвращаемся в комнату':d.r.pending||d.r.sending?(d.r.intent||'Сверяем партию'):title
    const line=document.createElement('div')

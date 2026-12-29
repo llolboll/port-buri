@@ -1,3 +1,4 @@
+import {intercept,outlook,response,settle,validTempest} from './hazards.js'
 import {RELICS,shrine,discover,scatter,canUse,isGrand,validItems,stash} from './relics.js';
 import {BOARD,PORTS,GUILDS,EVENTS,MODES,WEATHERS,CHARTERS,SOLO,RACES,LAWS,TECH,CHAPTERS,JOBS,FLEETS,PROJECTS} from './data.js';
 import {recordBots,validReceipts} from './botlog.js';
@@ -16,6 +17,7 @@ export const within=s=>1+(s.round-1)%MODES[s.mode].len;
 export const cur=s=>s.p[s.active];
 export const capacity=p=>9+(p.job===4?2:0)+(p.tech[1]?4:0);
 export const maxWind=p=>p.tech[0]?7:5;
+export const dangerOptions=s=>response(s,capacity,maxWind);
 export const routeMap=s=>BOARD.slice(0,s.tiles.length);
 export const districts=s=>GUILDS.slice(0,isGrand(s)?12:s.tiles.length===28?6:8);
 export const ports=(s,p)=>PORTS.filter(t=>s.tiles[t.i]?.owner===p.id);
@@ -102,6 +104,7 @@ export function createGame(names,jobs,mode=0,seed=Date.now(),options={}){
    log:[],botLog:[],trace:[],decks:{},calm:!!options.calm,p:names.map((name,id)=>({id,skin:int(options.looks?.[id]?.skin,0,5)?options.looks[id].skin:[0,1,4][id],sail:int(options.looks?.[id]?.sail,0,3)?options.looks[id].sail:0,bot:!!options.bots?.[id],name:String(name).trim().slice(0,20)||FLEETS[id],job:jobs[id],
     cash:mode===2?380:325,wind:2,cargo:3,debt:0,vp:0,pos:0,tech:[0,0,0,0],raided:false,sailed:0,delivered:0,stat:{laps:0,bids:0,builds:0,orders:0,wins:0,losses:0,rent:0,duels:0}})),
    tiles:BOARD.slice(0,!options.tutorial&&[28,36,60].includes(options.chartSize)?options.chartSize:MODES[mode].stops).map(()=>({owner:-1,level:0,branch:0,safe:0})),orders:[],goals:[]};
+ if(options.tempest===true&&!s.tutorial){s.v=2;s.tempest={history:[]}}
  if(isGrand(s))scatter(s);
  for(let i=0;i<5;i++)s.goals.push({i:draw(s,'goals',CHARTERS.length),owner:-1});
  for(let i=0;i<4;i++){let o=order(s);if(i===0)o.g=-1;s.orders.push(o)}
@@ -132,7 +135,8 @@ export function courses(s){
   if(p.wind>=wind)options.set(n,{n,wind,i:(p.pos+n)%60,lap:p.pos+n>=60,offset:5,base:a+b,current:true})
   if(s.itemUsed===3)for(let k=1;k<=12;k++)options.set(k,{n:k,wind:0,i:(p.pos+k)%60,lap:p.pos+k>=60,offset:0,base:k,charted:true})
  }
- return [...options.values()].map(o=>{const fees=s.itemUsed===3?[]:patrol(s,o.n);return {...o,fees,fee:sum(fees.map(f=>f.price))}}).sort((a,b)=>a.n-b.n)
+ const hazard=outlook(s)
+ return [...options.values()].map(o=>{const fees=s.itemUsed===3?[]:patrol(s,o.n);return {...o,...(hazard?{danger:o.n>=hazard.gate}:{}),fees,fee:sum(fees.map(f=>f.price))}}).sort((a,b)=>a.n-b.n)
 }
 export function slotTrial(s){return s.calm?[2,3,5][draw(s,'calm',3)]:draw(s,'trial',SOLO.length)}
 export const level=s=>clamp(Math.floor((chapter(s)-1)/2)+(s.mode===0?1:0),0,3);
@@ -463,7 +467,7 @@ function execute(s,x){
    s.dice=[1+rnd(s,6),1+rnd(s,6)];s.phase='course';return
   }
   if(x.type==='move'&&s.phase==='course'){
-   let route=courses(s).find(z=>z.n===x.n);expect(route,'Курс недоступен.');pay(p,0,0,route.wind);
+   const from=p.pos;let route=courses(s).find(z=>z.n===x.n);expect(route,'Курс недоступен.');pay(p,0,0,route.wind);
    p.pos=route.i;
    let coins=0;if(route.lap){
     coins=lapIncome(s);credit(p,coins,s.law===0?2:1,p.tech[0]===2?2:1,p.tech[0]===2?2:0);p.stat.laps++
@@ -473,9 +477,14 @@ function execute(s,x){
      log(s,'За проход · '+GUILDS[f.g].name+' · '+f.price+' монет → '+q.name+'.')
    }
    log(s,'Курс +'+route.n+' · '+BOARD[p.pos].name+(route.fee?' · патруль −'+route.fee:'')+(route.lap?' · за круг +'+coins+' монет.':'.'));
-   s.expedition=slotTrial(s);return arrive(s)
+   s.expedition=slotTrial(s);if(intercept(s,from,route.n))return
+   return arrive(s)
   }
   break;
+ case 'danger':{
+  expect(x.type==='respond');const message=settle(s,x,dangerOptions(s),()=>1+rnd(s,6),credit)
+  log(s,message);return arrive(s)
+ }
  case 'land':if(x.type==='land')return land(s,x.what);break;
  case 'auction':{
   let a=s.auction;expect(x.type==='bid'&&x.at===a.at);
@@ -506,14 +515,14 @@ const captainOrder=a=>Array.isArray(a)&&a.length===3&&a.every(i=>int(i,0,2))&&ne
 const optionalFlag=v=>v===undefined||typeof v==='boolean';
 export function validateSave(s){
  try{
-  expect(s?.v===1&&int(s.mode,0,2)&&int(s.round,1,MODES[s.mode].rounds)&&int(s.active,0,2)&&int(s.first,0,2)&&int(s.turn,s.round*3-2,s.round*3)&&s.active===(s.first+s.turn-1)%3&&int(s.ap,0,2));
+  expect((s?.v===1||s?.v===2)&&int(s.mode,0,2)&&int(s.round,1,MODES[s.mode].rounds)&&int(s.active,0,2)&&int(s.first,0,2)&&int(s.turn,s.round*3-2,s.round*3)&&s.active===(s.first+s.turn-1)%3&&int(s.ap,0,2));
   expect(!s.tutorial&&[s.campaign,s.calm,s.festival,s.rerolled].every(optionalFlag)&&(s.aiLevel===undefined||int(s.aiLevel,0,2)));
   expect((s.rules===undefined||int(s.rules,1,2))&&int(s.initialSeed,1,4294967295));
   if(s.festival||s.cups!==undefined){
    expect(Array.isArray(s.cups)&&s.cups.length<=s.round&&s.cups.every((c,j)=>int(c.round,1,s.round)&&(!j||s.cups[j-1].round<c.round)&&int(c.type,0,RACES.length-1)&&[undefined,'cup','race'].includes(c.cause)&&Array.isArray(c.scores)&&c.scores.length===3&&c.scores.every(x=>int(x,-1000,100000))));
   }
   expect(int(s.weather,0,WEATHERS.length-1)&&int(s.law,-1,LAWS.length-1)&&int(s.price,13,39)&&int(s.seed,1,4294967295)&&int(s.serial,0,5000));
-  expect(['ready','course','land','auction','manage','race','trial','vote','chapter','project','over'].includes(s.phase));
+  expect(['ready','course','danger','land','auction','manage','race','trial','vote','chapter','project','over'].includes(s.phase));
   expect(Array.isArray(s.p)&&s.p.length===3&&s.p.every((p,i)=>p.id===i&&typeof p.name==='string'&&p.name.length<=20&&int(p.pos,0,s.tiles.length-1)&&int(p.job,0,5)&&p.tech.length===4&&p.tech.every(n=>int(n,0,2))&&sum(p.tech)<=5&&int(p.cargo,0,capacity(p))&&int(p.wind,0,maxWind(p))&&[p.cash,p.debt,p.vp,p.sailed,...['laps','bids','builds','orders','wins','losses','rent','duels'].map(k=>p.stat[k])].every(k=>int(k,0,1e7))));
   expect(s.p.every(p=>(p.skin===undefined||int(p.skin,0,5))&&(p.sail===undefined||int(p.sail,0,3))))
   if(s.series!==undefined){
@@ -533,7 +542,8 @@ export function validateSave(s){
   expect(s.decks&&Object.entries(s.decks).every(([k,d])=>Array.isArray(d)&&d.length<=32&&d.every(i=>int(i,0,({cup:RACES.length,clash:RACES.length,laws:8,raid:3,goals:8,events:16,weather:10,trial:6,calm:3}[k]||0)-1))));
   expect(int(s.time,0,1e9)&&Array.isArray(s.used)&&s.used.every(i=>typeof i==='string')&&typeof s.info==='string');
   if(s.phase==='course')expect(s.dice?.length===2&&s.dice.every(n=>int(n,1,6)));
-  if(['land','auction','trial','manage'].includes(s.phase))expect(int(s.expedition,0,SOLO.length-1));
+  expect(validTempest(s));
+  if(['danger','land','auction','trial','manage'].includes(s.phase))expect(int(s.expedition,0,SOLO.length-1));
   const stop=BOARD[cur(s).pos],dock=s.tiles[cur(s).pos];
   if(s.phase==='land'&&(stop.type==='trial'||dock.owner!==-1&&dock.owner!==s.active))expect(int(s.signal,0,SOLO.length-1));
   if(s.phase==='land'&&BOARD[cur(s).pos].type==='event')expect(int(s.event,0,15));

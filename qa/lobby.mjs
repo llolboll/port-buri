@@ -1,4 +1,4 @@
-// Run against an isolated PGlite database by default, or two disposable rooms with --remote.
+// Run against an isolated PGlite database by default, or disposable rooms with --remote.
 import assert from 'node:assert/strict'
 import {readFileSync as file,readdirSync} from 'node:fs'
 import {voyage} from '../src/rooms.js'
@@ -11,15 +11,15 @@ async function start(){
  const {PGlite}=await import('./localpg/node_modules/@electric-sql/pglite/dist/index.js')
  db=new PGlite()
  await db.exec('create schema port_private;create role anon;create role authenticated;grant usage on schema port_private to anon;')
- const sql=readdirSync('supabase/migrations').filter(x=>/voyage_recovery|pirate_lobby/.test(x)).sort()
+ const sql=readdirSync('supabase/migrations').filter(x=>/voyage_recovery|pirate_lobby|stormy_waters_lobby/.test(x)).sort()
  for(const f of sql)await db.exec(file('supabase/migrations/'+f,'utf8'))
  await db.exec('set role anon')
 }
 const run=async (a,op,data={})=>remote?voyage(a,op,data):(await db.query('select public.voyage($1::jsonb) as v',[JSON.stringify({...a,op,...data})])).rows[0].v
 const fresh=code=>({tab:crypto.randomUUID(),key:crypto.randomUUID(),code})
-const style=(skin,sail=0,nick='')=>({client:3,look:{skin,sail,nick}})
-async function test(two){
- const a=fresh(),initial=createGame(['A','B','C'],[0,2,3],0,1234,{chartSize:60,bots:[false,false,two]})
+const style=(skin,sail=0,nick='')=>({client:3,tempest:1,look:{skin,sail,nick}})
+async function test(two,tempest=false){
+ const a=fresh(),initial=createGame(['A','B','C'],[0,2,3],0,1234,{tempest,chartSize:60,bots:[false,false,two]})
  const board={s:two?act(initial,{type:'friendly',index:14,seed:9944}):initial}
  const r=await run(a,'create',{board,waiting:true,...style(3,1,'Волна')})
  assert.equal(r.seat,0); assert.equal(r.leader,0)
@@ -33,8 +33,10 @@ async function test(two){
   assert.deepEqual(Object.keys(meta).sort(),['settings','slots','waiting'])
   assert.equal(meta.settings.arena,two?14:-1)
   assert.equal(meta.settings.size,60)
+  assert.equal(meta.settings.tempest,tempest)
+  if(tempest&&!remote)assert.equal((await run(x,'enter',{client:3})).error,'update')
   assert.equal((await run(a,'write',{board})).rejected,true)
-  assert.equal((await run(x,'enter')).error,'update')
+  if(!remote)assert.equal((await run(x,'enter')).error,'update')
   const s=two?1:2
   const g=await run(b,'enter',{...style(5,3),prefer:s})
   assert.equal(g.seat,s)
@@ -78,6 +80,7 @@ async function test(two){
   assert.equal(start.board.s.p[s].sail,2)
   assert.equal(start.board.s.p[1].name,two?'Клык':'Волна №2')
   assert.equal(start.board.s.p[2].bot,two)
+  if(tempest&&!remote)assert.equal((await run(x,'enter',{client:3})).error,'update')
   const client=await run({...b,epoch,rev},'pulse')
   assert.deepEqual(client.board,start.board)
   const late=await run(b,'dress',style(4))
@@ -85,11 +88,11 @@ async function test(two){
   assert.equal(late.rev,1)
   assert.equal((await run(a,'ready',{value:true})).rev,1)
   assert.equal((await run(a,'write',{board})).rejected,true)
-  console.log(two?'2 + bot':'3 players','PASS')
+  console.log(tempest?'Бурные воды':'Классика',two?'2 + bot':'3 players','PASS')
  }finally{
   const closed=await run(a,'close')
   assert.equal(closed.closed,true)
   assert.equal((await run({code},'preview')).error,'missing')
  }
 }
-try{await start();await test(false);await test(true)}catch(e){console.error(String(e).slice(0,360),e.stack?.split('\n').slice(-4));process.exitCode=1}finally{await db?.close()}
+try{await start();await test(false);await test(true);await test(false,true)}catch(e){console.error(String(e).slice(0,360),e.stack?.split('\n').slice(-4));process.exitCode=1}finally{await db?.close()}

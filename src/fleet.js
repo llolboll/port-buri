@@ -312,7 +312,7 @@ export function fleet(state,api,display){
   }
   if(m.kind==='offer'&&m.deal?.type==='trade')return offer(m.deal,true)
   const cmd=m.cmd
-  if(m.kind!=='move'||!cmd||!['item','invest','reveal','vote','council','roll','reroll','crew','repay','loan','move','land','bid','end','build','sell','tech','market','order','expedition'].includes(cmd.type))return reject()
+  if(m.kind!=='move'||!cmd||!['respond','item','invest','reveal','vote','council','roll','reroll','crew','repay','loan','move','land','bid','end','build','sell','tech','market','order','expedition'].includes(cmd.type))return reject()
   try{api.move(cmd,true)}catch{reject()}
  }
  function offer(d,remote=false){

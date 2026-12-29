@@ -34,8 +34,8 @@ let botAt=0,viewedEntry=null,practiceBots=read('practiceBots'),watchKeys=null,cr
 if(!Party.isCup(cup))cup=null;
 if(!Array.isArray(practiceBots)||practiceBots.length!==3||practiceBots[0]||practiceBots.some(v=>typeof v!=='boolean'))practiceBots=[false,false,false];
 let lesson=null,s=slot(0),mode='home',activeDialog='',previewOnly=false,busy=false,challenge=null,toastID,deal=null,prepared=null,level=1;
-let pref={names:[...FLEETS],jobs:[0,2,3],bots:[false,false,false],aiLevel:1,mode:0,chartSize:60,calm:false};
-if(s)pref={names:s.p.map(p=>p.name),jobs:s.p.map(p=>p.job),bots:s.p.map(p=>!!p.bot),aiLevel:s.aiLevel??1,mode:s.mode,calm:s.calm};
+let pref={names:[...FLEETS],jobs:[0,2,3],bots:[false,false,false],aiLevel:1,mode:0,chartSize:60,calm:false,tempest:false};
+if(s)pref={names:s.p.map(p=>p.name),jobs:s.p.map(p=>p.job),bots:s.p.map(p=>!!p.bot),aiLevel:s.aiLevel??1,mode:s.mode,chartSize:s.tiles.length,calm:s.calm,tempest:!!s.tempest};
 const looks=read('looks')
 pref.looks=[0,1,2].map(i=>{
  const v=i===0?readProfile():looks?.[i]
@@ -110,7 +110,7 @@ function actingBot(){
  const found=Bots.actor(s)
  if(found)return found
  const d=net?.status()
- if(d?.away&&!d.r.offer&&['ready','course','land','manage','auction','project','vote'].includes(s.phase))
+ if(d?.away&&!d.r.offer&&['ready','course','danger','land','manage','auction','project','vote'].includes(s.phase))
   return {...s.p[d.actor],bot:true}
  return null
 }
@@ -150,7 +150,7 @@ function renderBoard(){
  if(bot){
   const pace=botPace(),wait=BotUI.delay(s,pace,!!lesson);
   const el=$('.orders');el.classList.add('botpanel');el.innerHTML=BotUI.panelBody(s,bot,pace,wait);
-  if(last?.i>=0)world.receipt(last,false,pace!==2);
+  if(s.phase!=='danger'&&last?.i>=0)world.receipt(last,false,pace!==2);
   botAt=performance.now()+wait;
   return
  }
@@ -287,6 +287,7 @@ function move(cmd,remote=false,authoritative=null){
   ui.innerHTML=U.tableUI(s,options,world.inspect,false,true);world.sync(s,a);world.moving=a;fx('step');
   auto=setTimeout(finishAnim,duration+100);return
  }
+ if(cmd.type==='respond')fx(s.tempest.history.at(-1).won?'bell':'roll')
  if(s.phase==='manage'||cmd.type==='done'){
    tell=s.info;if(cmd.type==='done')fx(cmd.won?'bell':'tap');
    else fx(cmd.type==='build'||cmd.type==='tech'||cmd.what==='buy'?'bell':'coin')
@@ -368,7 +369,7 @@ function command(str){
  }
  if(lesson&&s.phase!=='race'&&!['close','sound','fs',Lesson.instruction(s,activeDialog)[1]].includes(str))return;
  if(a==='close')return close();
- if(mode==='board'&&actingBot()&&['item','roll','reroll','crew','repay','loan','move','land','raidOk','bid','end','endNow','takeTest','build','sell','sellNow','tech','marketDo','order','trade','partner','offer','accept','expedition','sail','council','vote','voteReveal','invest','projectReveal'].includes(a))return;
+ if(mode==='board'&&actingBot()&&['respond','item','roll','reroll','crew','repay','loan','move','land','raidOk','bid','end','endNow','takeTest','build','sell','sellNow','tech','marketDo','order','trade','partner','offer','accept','expedition','sail','council','vote','voteReveal','invest','projectReveal'].includes(a))return;
  if(a==='fs')return fullscreen();
  if(a==='sound'||a==='music'){options[a]=!options[a];return optionsChange()}
  if(a==='set'){options[b]=j;quality();return optionsChange()}
@@ -420,6 +421,7 @@ function command(str){
   let n=cup.results.length;
   return beginTest({...cup.rounds[n],cause:'league',ids:[0,1,2],level:cup.level,stage:n+1,outOf:cup.rounds.length},true)
  }
+ if(a==='waters'&&mode==='setup'){pref.tempest=i===1;return menu('setup')}
  if(a==='mode'){pref.mode=i;if(!pref.mapChosen)pref.chartSize=i===2?28:60;return menu('setup')}
  if(a==='chartSize'&&[28,36,60].includes(i)){pref.chartSize=i;pref.mapChosen=true;return menu('setup')}
  if(a==='job'){let n=pref.jobs[i];do n=(n+j+JOBS.length)%JOBS.length;while(pref.jobs.includes(n));pref.jobs[i]=n;return menu('setup')}
@@ -465,6 +467,7 @@ function command(str){
  if(a==='voteReveal')return show('vote',1);
  if(a==='vote')return move({type:'vote',n:i,at:j});
  if(a==='council')return move({type:'council'});
+ if(a==='respond')return move({type:'respond',choice:b,at:j})
  if(a==='item')return move({type:'item',j:i})
  if(a==='roll'||a==='reroll'||a==='crew'||a==='repay'||a==='loan')return move({type:a});
  if(a==='move')return move({type:'move',n:i});
@@ -591,7 +594,7 @@ export function run(){
   valid:E.validateSave,move,play,notice,hint,quit:leaveNetwork,validate:cmd=>E.act(s,cmd),
   myLook(look){pref.looks[0]=outfit(look.skin,look.sail);save('looks',pref.looks)},
   makeBoard(cfg,look){
-   const options={bots:[false,false,cfg.two],aiLevel:cfg.ai,chartSize:cfg.size}
+   const options={bots:[false,false,cfg.two],aiLevel:cfg.ai,chartSize:cfg.size,tempest:cfg.arena<0&&!!cfg.tempest}
    let board=E.createGame([...FLEETS],[0,2,3],cfg.mode,seed(),options)
    if(cfg.arena<0)return board
    return E.arenaSeries(board,cfg.arena,cfg.series,seed())

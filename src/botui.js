@@ -1,3 +1,4 @@
+import {outlook} from './hazards.js';
 import {ic} from './icons.js';
 import {player,esc,btn,ib,row,panel,chip,gold,wind,star,box,dice} from './ui.js';
 import {BOARD,COLORS,SOLO} from './data.js';
@@ -30,7 +31,7 @@ export function delay(s,pace,lesson){
 function action(s){
  if(s.phase==='trial')return s.test.ids.length>1?'Абордаж':'Испытание «'+SOLO[s.test.type].name+'»';
  return ({
-  ready:'Бросок кубиков',course:'Выбор маршрута',land:'Решение в порту',
+  danger:'Решение капитана',ready:'Бросок кубиков',course:'Выбор маршрута',land:'Решение в порту',
   auction:'Ставка или пас',manage:s.ap===2?'Первый приказ':s.ap===1?'Второй приказ':'Конец хода',
   vote:'Тайное голосование',project:'Тайный взнос'
  })[s.phase]||'Действие бота'
@@ -47,12 +48,13 @@ function initial(s,bot){
  return [action(s),loc]
 }
 function ticket(s,e,bot){
- const [title,detail]=e?[e.title,e.detail]:initial(s,bot);
+ const h=s.phase==='danger'?outlook(s):null
+ const [title,detail]=h?[h.name,h.warning+' · '+bot.name+' выбирает защиту.']:e?[e.title,e.detail]:initial(s,bot);
  return '<div class="botaction" role="status" aria-live="polite">'+
   row('<span class="botglyph">'+ic(e?icons[e.kind]:'compass',22)+'</span><h2 class="grow">'+esc(title)+'</h2>')+
   '<p>'+esc(detail)+'</p>'+(e?changes(e):'')+
   (s.phase==='course'?dice(s.dice):'')+
-  (e&&e.i>=0&&!s.tutorial?btn('track:'+e.seq,'Показать остров','pin','link botlook'):'')+'</div>'
+  (!h&&e&&e.i>=0&&!s.tutorial?btn('track:'+e.seq,'Показать остров','pin','link botlook'):'')+'</div>'
 }
 function small(s,e){
  return '<div class="botpast">'+ic(icons[e.kind],16)+'<div>'+keeper(s,e)+' · '+esc(e.summary||e.title)+(e.kind==='roll'?' · '+esc(e.detail):'')+'</div></div>'

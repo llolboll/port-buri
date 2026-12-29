@@ -5,13 +5,13 @@ import {dock,dressing,press,shipArt} from './dressing.js'
 import {ic} from './icons.js'
 import {esc} from './ui.js'
 
-export const roomLink=code=>site+'?v=3.1#join='+code
+export const roomLink=code=>site+'?v=3.2#join='+code
 export const trialOrder=[13,14,15,8,9,10,11,12,3,4,5,6,7,0,1,2]
 const ai=['Лёгкий','Обычный','Сильный']
 const name=p=>p.nick||PIRATES[p.skin].name
 const tag=(i,text)=>'<span style="--pc:'+COLORS[i]+'">'+(i+1)+' · '+text+'</span>'
 const msg='<p id="netInfo" role="status"></p>'
-const gameTitle=cfg=>cfg.arena>=0?(cfg.series>1?'Кубок · '+cfg.series+' игр':'Арена · '+RACES[cfg.arena].name):MODES[cfg.mode].title
+const gameTitle=cfg=>cfg.arena>=0?(cfg.series>1?'Кубок · '+cfg.series+' игр':'Арена · '+RACES[cfg.arena].name):(cfg.tempest?'Бурные воды · ':'')+MODES[cfg.mode].title
 const details=cfg=>cfg.arena>=0?(cfg.series>1?'Первая арена — '+RACES[cfg.arena].name:'Общая мини-игра')+' · WASD и пробел':
  cfg.size+' островов · '+MODES[cfg.mode].rounds+' раундов · '+MODES[cfg.mode].time
 export function share(box,value,button){
@@ -38,7 +38,7 @@ export function share(box,value,button){
 export function portLobby(box,session,api,leave){
  const $=q=>box.querySelector(q)
  let look=readProfile(),code='',prefer=null,invite=null,editing=false,queryId=0
- let pane='',settings={mode:0,size:60,arena:-1,series:1,ai:1,two:false}
+ let pane='',settings={tempest:false,mode:0,size:60,arena:-1,series:1,ai:1,two:false}
  function save(p){look=p;keepProfile(p);api.myLook?.(p)}
  function error(text){
   const info=$('#netInfo')
@@ -74,11 +74,12 @@ export function portLobby(box,session,api,leave){
      '<select id="initialArena">'+trialOrder.map(i=>'<option value="'+i+'"'+(i===cfg.arena?' selected':'')+'>'+esc(RACES[i].name)+(i>=13?' · новая':'')+'</option>').join('')+'</select>'+
      caption('playlist','Сколько игр подряд')+picker('playlist',[1,3,5,8,16].map(n=>[n,n===1?'Одна':n]),cfg.series):
     caption('campaign','Продолжительность')+picker('campaign',MODES.map((m,i)=>[i,m.title,m.rounds+' раундов · '+m.time]),cfg.mode)+
+    caption('waters','Правила')+picker('waters',[[0,ic('anchor',19)+' Классика'],[1,ic('vortex',20)+' Бурные воды']],+cfg.tempest)+
     caption('islands','Размер карты')+picker('islands',[[28,'28 островов'],[36,'36 островов'],[60,'60 островов']],cfg.size))+
     caption('partySize','Состав комнаты')+picker('partySize',[[3,'Три игрока'],[2,'Два игрока и бот']],cfg.two?2:3)+
     (cfg.two?caption('botSkill','Уровень бота')+picker('botSkill',ai.map((n,i)=>[i,n]),cfg.ai):'')+'</div>'+
     '<aside class="settingSheet">'+face(look)+'<b>'+esc(name(look))+'</b><small>Создатель комнаты</small><hr><h3>'+esc(gameTitle(cfg))+'</h3><p>'+
-    esc(arcade?RACES[cfg.arena].desc:details(cfg))+'</p>'+(arcade&&cfg.series>1?'<p>Без повторов. За места дают 4, 2 и 1 очко.</p>':'')+'</aside></div>'+
+    esc(arcade?RACES[cfg.arena].desc:details(cfg))+'</p>'+(!arcade&&cfg.tempest?'<p>Торнадо, грозы, пираты, цунами и набеги на острова.</p>':'')+(arcade&&cfg.series>1?'<p>Без повторов. За места дают 4, 2 и 1 очко.</p>':'')+'</aside></div>'+
     '<footer><p id="netInfo" role="status">Пригласи друзей в лобби. Игра начнётся, когда все нажмут «Готов».</p>'+press('hostRoom','Создать комнату','anchor','netPrimary')+'</footer>'
   dock(box,1,'Настрой комнату',body,choose,'','settingsDock')
   function bind(key,fn){
@@ -93,6 +94,7 @@ export function portLobby(box,session,api,leave){
    $('#initialArena').onchange=e=>{cfg.arena=+e.target.value;configure()}
    bind('playlist',v=>cfg.series=v)
   }else{
+   bind('waters',v=>cfg.tempest=!!v)
    bind('campaign',v=>{cfg.mode=v;if(!cfg.chosen)cfg.size=v===2?28:60})
    bind('islands',v=>{cfg.size=v;cfg.chosen=true})
   }
