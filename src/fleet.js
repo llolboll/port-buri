@@ -334,11 +334,11 @@ export function fleet(state,api,display){
   }
   if(e.repeat||!canPlay(r,t,r.seat)||!/^(Key[WASDQ]|Digit[0-9]|Numpad[0-9]|Space|Enter|ArrowLeft|ArrowRight|Backspace)$/.test(e.code))return true
   down?held.add(e.code):held.delete(e.code)
-  const data={key:e.code,down}
+  const data={key:e.code,down,aim:e.aim}
   if(r.hosting){trialInput(r,t,r.seat,data);flushInputs(r,send)}
   else{
    if(t.forecast&&t.phase==='live'&&!t.paused&&t.countdown<=0){
-    data.seq=t.forecast.note(mapKey(t,r.seat,e.code),down)
+    data.seq=t.forecast.note(mapKey(t,r.seat,e.code),down,performance.now(),e.aim)
    }
    send('input',data)
   }

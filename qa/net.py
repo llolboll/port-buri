@@ -40,7 +40,7 @@ with sync_playwright() as pw:
   h.click('#hostRoom')
   expect(h.locator('#roomLink')).to_be_visible(timeout=65000)
   link=h.input_value('#roomLink')
-  assert re.fullmatch(r'https://llolboll.github.io/port-buri/#join=P[A-F0-9]{12}',link)
+  assert re.fullmatch(r'https://llolboll.github.io/port-buri/(?:\?v=[0-9.]+)?#join=P[A-F0-9]{12}',link)
   print('Created link')
   if not live:h.screenshot(path='qa/room27.png')
   invitation=url+'#'+link.split('#')[1]

@@ -10,11 +10,11 @@ export class LocalMotion{
  reset(){
   this.queue=[];this.last=null;this.lastTime=0;this.lastEcho=0
  }
- note(code,down,now=performance.now()){
+ note(code,down,now=performance.now(),aim){
   const key=bindings[this.id].indexOf(code)
   if(key<0)return
   const seq=++this.next
-  this.queue.push({key,code,down,seq,at:now})
+  this.queue.push({key,code,down,seq,aim,at:now})
   if(this.queue.length>40)this.queue.shift()
   return seq
  }
@@ -47,9 +47,9 @@ export class LocalMotion{
   for(let i=0;i<steps;i++){
    const stamp=now-(steps-i-1)*10
    while(index<this.queue.length&&this.queue[index].at<=stamp+.5){
-    const {key,down}=this.queue[index++]
+    const {key,down,aim}=this.queue[index++]
     if(down){
-     if(key===4&&!q.pressed.has(key))q.tap=true
+     if(key===4){q.aim=Number.isInteger(aim)?aim*Math.PI/180:null;if(!q.pressed.has(key))q.tap=true}
      if(key<4)q.pending.add(key)
      q.pressed.add(key)
     }else q.pressed.delete(key)

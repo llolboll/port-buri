@@ -25,7 +25,7 @@ export function attach(r,t){
    nested=true
    try{
     if(!(name==='action'&&args[0]==='finish')){
-     const clean=name==='key'||name==='release'?[{code:args[0].code,seq:args[0].seq}]:args
+     const clean=name==='key'||name==='release'?[{code:args[0].code,seq:args[0].seq,aim:args[0].aim}]:args
      r.events.push([r.clock,name,clean])
      if(name==='pause'||name==='action'&&controls.has(args[0]))r.urgent=true
     }
@@ -40,7 +40,7 @@ function pilot(t,seat,on){
  t.ai[j]=on
  if(t.mode==='action'&&t.game){
   const p=t.game.players[j]
-  p.bot=on;p.pressed.clear();p.pending.clear();p.tap=false
+  p.bot=on;p.pressed.clear();p.pending.clear();p.tap=false;p.aim=null
   p.brainAt=0
  }
 }
@@ -153,7 +153,8 @@ export function trialInput(r,t,id,m){
   const code=mapKey(t,id,m.key)
   if(code&&t.phase==='live'&&!t.paused){
    const seq=Number.isSafeInteger(m.seq)&&m.seq>0?m.seq:undefined
-   if(m.down)t.key({code,seq});else t.release({code,seq})
+   const aim=Number.isInteger(m.aim)&&m.aim>=0&&m.aim<360?m.aim:undefined
+   if(m.down)t.key({code,seq,aim});else t.release({code,seq})
   }
  }else if(Array.isArray(m.a)){
   const [a,n,v]=m.a

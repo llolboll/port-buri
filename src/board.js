@@ -343,7 +343,7 @@ export class Table extends World{
  }
  orbitDrag(){
   const canvas=this.canvas;let drag;
-  const on=()=>this.mode==='board'&&!document.querySelector('#layer > *')&&!document.body.matches('.testing,.busy,.learning')&&!this.moving;
+  const on=()=>!this.eyes?.active&&this.mode==='board'&&!document.querySelector('#layer > *')&&!document.body.matches('.testing,.busy,.learning')&&!this.moving;
   const surface=t=>t.matches('#sea,#maplabels,#maplabels *');
   document.addEventListener('contextmenu',e=>{if(surface(e.target))e.preventDefault()});
   document.addEventListener('pointerdown',e=>{

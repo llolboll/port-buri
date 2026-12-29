@@ -113,7 +113,7 @@ export function network(state,dispatch,api){
     showCode(r.code)
     const link=document.createElement('input')
     link.id='roomLink';link.readOnly=true;link.setAttribute('aria-label','Ссылка для друзей')
-    link.value=site+'#join='+r.code;link.onclick=()=>link.select();content.append(link)
+    link.value=site+'?v=2.9#join='+r.code;link.onclick=()=>link.select();content.append(link)
     message(r.permanent?'Если кто-то вылетит, игра продолжится. Открой эту же ссылку в прежнем браузере, чтобы вернуть свой корабль. Пустая комната хранится 8 часов.':'Браузер блокирует сохранение места. При закрытии вкладки вернуться за тот же корабль может не получиться.')
     button('Скопировать ссылку',async e=>{
      const b=e.currentTarget

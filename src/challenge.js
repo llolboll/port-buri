@@ -314,7 +314,7 @@ export class Challenge{
    return
   }
   if(this.phase!=='live'||this.paused||e.repeat)return;
-  if(this.mode==='action'){this.game.input(key,true);return}
+  if(this.mode==='action'){this.game.input(key,true,e.aim);return}
   if(this.countdown>0)return;
   if(key.startsWith('Digit')||key.startsWith('Numpad')){
    const i=+key.at(-1);if(this.mode==='flags'&&i>=1&&i<=4)this.action('flag',i-1);if(this.mode==='lock')this.action('digit',i)

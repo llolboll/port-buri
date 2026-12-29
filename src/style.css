@@ -528,3 +528,36 @@ button[data-locked].primary:disabled .i{color:inherit}
 .oceanGrid>svg{overflow:hidden;border-radius:inherit;pointer-events:none}
 .nautical .dialogTurn{margin:.2rem 1rem}
 .gridBar select{font-weight:650}
+
+/* Local perspective controls are independent of turn permissions. */
+#lookout{position:absolute;inset:0;pointer-events:none;z-index:8;--offset:0px;--pt:calc(var(--top) + var(--pad));--air:#c1e7eb}
+#lookout[hidden],#lookout:not(.enabled) :is(.povName,.povExtras),#lookout[data-kind=road] .povRadar{display:none}
+.povTools{position:absolute;top:var(--pt);left:var(--pad);display:flex;gap:.45rem;align-items:center}
+.povTools button,.povBearing,.povHint,.povRadar{box-shadow:0 3px 13px #00172144,0 1px 2px #00182338;background:linear-gradient(165deg,#102f42ed,#061c2bef);border:1px solid #b1edec4f;border-radius:.72rem;color:#fff4d9}
+.povTools button{pointer-events:auto;display:flex;gap:.5rem;align-items:center;padding:.51rem .76rem;min-height:2.33rem;font-weight:800;font-size:.925rem;cursor:pointer}
+.povTools button:not(:disabled):hover,.povTools .povToggle[aria-pressed=true]{border-color:#ffdc76;color:#ffdf89}
+.povToggle kbd{font:bold .8rem/1.1 inherit;border:1px solid #cfe7ed5c;color:#d4edf1;border-radius:4px;padding:0 .27rem;background:#d9f9ff16}
+.povTools .povName{color:var(--pc);font-size:.865rem}
+.povName span{white-space:nowrap;max-width:9rem;text-overflow:ellipsis;overflow:hidden}
+.povName:disabled{opacity:1;cursor:default}
+.povName:disabled svg:last-child{display:none}
+.povExtras{position:absolute;inset:0;pointer-events:none}
+.povRadar{position:absolute;top:calc(var(--pt) + 2.95rem);left:var(--pad);width:clamp(133px,12.4vw,210px);height:auto;opacity:.94}
+.povHint{position:absolute;bottom:calc(var(--bottom) + 1.15rem);left:calc(50% - var(--offset));transform:translateX(-50%);padding:.43rem .95rem;font-size:.85rem;font-weight:700;color:var(--air);white-space:nowrap}
+.povBearing{display:flex;align-items:center;justify-content:center;gap:.7rem;position:absolute;top:var(--pt);left:calc(50% - var(--offset));transform:translateX(-50%);padding:.56rem 1.07rem;min-height:2.36rem}
+.povBearing b{font-variant-numeric:tabular-nums;color:#ffdd85;font-size:.88rem;min-width:4.7rem;text-align:center}
+.povBearing i{border:6px solid transparent;border-top:0;border-bottom:12px solid #ffdc72}
+.povBearing small{color:#fff3dc;font-size:.9rem;font-weight:800;border-left:1px solid #b3dbeb59;padding-left:.72rem;white-space:nowrap}
+.povAim{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:.39rem;height:.39rem;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #0f232f88}
+#lookout[data-kind=action] .povAim{display:block}
+#lookout:not([data-kind=board]) .povHint{display:none}
+#lookout[data-kind=road]{--pt:calc(var(--top) + 4.5rem)}
+.aboard #maplabels,.aboard .arenaPins,.aboard .newfoot .camera .square{display:none}
+.aboard #sea,.aboard .arenaBody{cursor:grab!important}
+.aboard.lookDrag #sea,.aboard.lookDrag .arenaBody{cursor:grabbing!important}
+@media(max-width:1250px){#lookout[data-kind=board] .povBearing{left:calc(50% - var(--offset) + 3.5rem)}.povTools .povName span{max-width:6.8rem}}
+@media(max-width:1050px){.povBearing{display:none}.povHint{font-size:.77rem}}
+.povHint{animation:hideHint .5s ease 5.4s forwards}
+@keyframes hideHint{to{opacity:0}}
+.povToggle kbd{font-family:inherit;font-weight:800;font-size:.81rem;line-height:1.28}
+@media(max-height:780px) and (min-width:941px){.panel.nautical{width:min(94vw,139vh)}.seaInfo{gap:.35rem}}

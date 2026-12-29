@@ -69,15 +69,15 @@ export class Contest{
   if(this.mode==='ice'&&!initial)for(const t of this.tiles)if(dist(p,t)<1.86){t.missing=0;t.crack=0}
   if(!initial)this.event('rise',p,p.id,1)
  }
- input(code,down){
+ input(code,down,aim){
   const key=normalizeKey(code);
   for(const p of this.players){
    if(p.bot)continue;const k=bindings[p.id].indexOf(key);if(k<0)continue;
-   if(down){if(!p.pressed.has(k)&&k===4)p.tap=true;if(k<4)p.pending.add(k);p.pressed.add(k)}
+   if(down){if(k===4)p.aim=Number.isInteger(aim)&&aim>=0&&aim<360?aim*Math.PI/180:null;if(!p.pressed.has(k)&&k===4)p.tap=true;if(k<4)p.pending.add(k);p.pressed.add(k)}
    else p.pressed.delete(k)
   }
  }
- clear(){for(let p of this.players){p.pressed.clear();p.pending.clear();p.tap=false}}
+ clear(){for(let p of this.players){p.pressed.clear();p.pending.clear();p.tap=false;p.aim=null}}
  advance(dt){
   this.frac+=dt;const quantum=1/100;
   while(this.frac>=quantum-1e-8&&!this.done){
@@ -155,6 +155,7 @@ export class Contest{
   p.pending.clear();
   x/=d;z/=d;
   if(!p.stun&&!p.dash&&(x||z)){p.dx=x;p.dz=z}
+  if(Number.isFinite(p.aim)&&!p.stun&&(p.tap||m==='cannon'&&keys.has(4))){p.dx=S(p.aim);p.dz=-C(p.aim)}
   const angle=Math.atan2(p.dx,p.dz),diff=Math.atan2(S(angle-p.face),C(angle-p.face));
   p.face+=diff*Math.min(1,dt*22);
   if((p.tap||m==='cannon'&&keys.has(4))&&!p.cool&&!p.stun){

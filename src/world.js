@@ -122,6 +122,7 @@ export class World{
    b.position.set(C(u)*(5.45+i*.58),3.88+1.25*S(i*1.59)+S(u*1.647),S(u)*(3.48+i*.63));b.rotation.y=-u+(i%2?0:PI);b.rotation.z=S(u*3.5)*.49;b.scale.set(.4+.37*(i%3)*.52,.62+.35*C(tm*4.8+i*2.23),.6)
   }
   if(this.tick)this.tick(dt);
-  this.renderer.render(this.scene,this.camera)
+  this.eyes?.sync(0)
+  if(!this.eyes?.render(dt))this.renderer.render(this.scene,this.camera)
  }
 }
