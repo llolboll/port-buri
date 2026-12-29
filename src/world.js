@@ -1,3 +1,4 @@
+import {graphics} from './software.js'
 import {clipOcean} from './ocean.js';
 import * as T from 'three';
 import {PI,TAU,S,C,clamp,Kit,tree,island,ship,lit,randgen} from './art.js';
@@ -45,7 +46,7 @@ export function shadow(w,h,opacity=.46,color=0x022139){
 export class World{
  constructor(canvas){
   this.canvas=canvas;this.width=0;this.height=0;this.time=0;this.mode='home';this.visible=true;this.hq=1;this.pitch=.525;this.yaw=.409;
-  const renderer=this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
+  const renderer=this.renderer=graphics(this,canvas);
   renderer.setClearColor(0x0c526e);
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;
   const scene=this.scene=new T.Scene();this.camera=new T.OrthographicCamera(-12,12,8,-8,.1,350);

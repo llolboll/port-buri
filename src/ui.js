@@ -32,7 +32,7 @@ export function titleScreen(has,s,settings){
   row(btn('saves','Сохранения','save','link')+btn('settings','Настройки','toggle','link'),'center')+'</div></div>'+
   row(ib('sound',settings.sound?'volume':'mute','Звук')+ib('fs','fullscreen','На весь экран'),'tr')+
   row(ic('users',17)+'<span>1–3 игрока за одним экраном или по сети</span>','bl')+
-  '<span class="version">3.0</span></div>'
+  '<span class="version">'+(document.body.dataset.graphics==='cpu'?'3D на процессоре · ':'')+'3.1</span></div>'
 }
 export function setup(pref){
  const mode=MODES[pref.mode];

@@ -54,9 +54,12 @@ function notice(message,duration=3040){
 }
 let net;
 function store(){if(net?.active&&(net.seat!==0||net.room.fromMenu))return;if(!lesson&&s){save('slot0',s);saveElapsed=0}}
-function fail(message){
- document.body.insertAdjacentHTML('beforeend','<section class="lost"><h2>Порт Бурь</h2><p>'+esc(message)+'</p>'+btn('reload','Перезапустить','refresh','primary big')+'</section>');
- document.querySelectorAll('.lost button').forEach(b=>b.onclick=()=>location.reload())
+function fail(message,retryCpu=false){
+ document.body.insertAdjacentHTML('beforeend','<section class="lost"><h2>Порт Бурь</h2><p>'+esc(message)+'</p>'+btn('reload',retryCpu?'Запустить без WebGL':'Перезапустить','refresh','primary big')+'</section>');
+ document.querySelectorAll('.lost button').forEach(b=>b.onclick=()=>{
+  if(!retryCpu)return location.reload()
+  const url=new URL(location.href);url.searchParams.set('graphics','cpu');location.replace(url)
+ })
 }
 function quality(){
  if(world.eyes)world.eyes.input.speed=[.6,1,1.5].includes(options.mouseSpeed)?options.mouseSpeed:1
@@ -549,12 +552,13 @@ function bind(){
  window.addEventListener('blur',()=>{if(watchKeys)watchKeys();if(!net.active&&challenge?.phase==='live'&&!challenge.paused)challenge.pause()});
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='board')store();if(!net.active&&document.hidden&&challenge&&!challenge.paused)challenge.pause();ms=performance.now()});
  window.addEventListener('pagehide',()=>{if(mode==='board')store()});
- canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();store();fail('Потеряно графическое устройство. Перезапусти игру и понизь детализацию в настройках.')});
+ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();store();fail('Браузер потерял связь с видеокартой. Можно продолжить в программном режиме.',true)});
 }
 const clamp01=n=>E.clamp(n,0,1);
 function frame(now){
  requestAnimationFrame(frame);
- let elapsed=now-ms;if(document.hidden||elapsed<1000/options.fps-.85)return;
+ const fps=world.renderer.software&&!challenge?Math.min(options.fps,mode==='home'?20:30):options.fps
+ let elapsed=now-ms;if(document.hidden||elapsed<1000/fps-.85)return;
  ms=now;let dt=Math.min(.135,elapsed/1000);
  if(mode==='board'&&!activeDialog&&!busy&&!challenge&&!previewOnly&&actingBot()&&performance.now()>=botAt)advanceBot();
  if(!still&&mode==='board'&&activeDialog!=='pause'&&!challenge?.paused&&s.phase!=='over'){
@@ -626,7 +630,7 @@ export function run(){
   document.fonts.ready.then(()=>{world.measure();drawOnce()});
   sendHost('ready');
   if(!safeStored)notice('Сохранения недоступны. Используй экспорт партии в файл.')
- }catch(e){console.error(e);fail('Не удалось включить 3D. Включи аппаратное ускорение в Edge или Chrome и открой HTML-версию игры.')}
+ }catch(e){console.error(e);fail('Не удалось запустить игру. Проверь доступность графики Canvas в браузере и перезапусти страницу.',document.body.dataset.graphics==='webgl2')}
 }
 
 function resetRemote(){

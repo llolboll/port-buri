@@ -92,5 +92,5 @@ export function slotPage(active,saves,canSave){
  return panel('Сохранения',slot(active,0)+saves.map((s,i)=>slot(s,i+1)).join('')+'<small>Кнопка с диском записывает копию. Треугольник открывает партию, лист бумаги сохраняет файл. В активном испытании сохранится его начало.</small><input type="file" id="importfile" accept=".json,application/json" hidden>','',btn('import','Открыть файл','upload','dark')+(active?btn('export:0','Сохранить в файл','file','primary'):''),'save')
 }
 export function credits(){
- return panel('Об игре','<h2>Порт Бурь · 3.0</h2><p>Стратегическая игра для одного, двоих или троих. Поле, корабли и город построены из трёхмерных моделей. Музыкальная тема меню создана с помощью Sound.</p><details><summary>Компоненты и лицензии</summary><pre class="licence">'+esc(document.querySelector('#licenses')?.textContent)+'</pre></details>','','','ship')
+ return panel('Об игре','<h2>Порт Бурь · 3.1</h2><p>Стратегическая игра для одного, двоих или троих. Поле, корабли и город построены из трёхмерных моделей. Если браузер отключил WebGL, игра автоматически рисует 3D на процессоре. При низкой частоте кадров уменьши детализацию в настройках.</p><p>Музыкальная тема меню создана с помощью Sound.</p><details><summary>Компоненты и лицензии</summary><pre class="licence">'+esc(document.querySelector('#licenses')?.textContent)+'</pre></details>','','','ship')
 }

@@ -5,7 +5,7 @@ import {dock,dressing,press,shipArt} from './dressing.js'
 import {ic} from './icons.js'
 import {esc} from './ui.js'
 
-export const roomLink=code=>site+'?v=3.0#join='+code
+export const roomLink=code=>site+'?v=3.1#join='+code
 export const trialOrder=[13,14,15,8,9,10,11,12,3,4,5,6,7,0,1,2]
 const ai=['Лёгкий','Обычный','Сильный']
 const name=p=>p.nick||PIRATES[p.skin].name
