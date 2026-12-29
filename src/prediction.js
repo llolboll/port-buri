@@ -59,7 +59,7 @@ export class LocalMotion{
   }
   // Corrections are bounded to avoid moving the camera after a long outage.
   const dx=q.x-p.x,dz=q.z-p.z,offset=Math.hypot(dx,dz)
-  const max=g.mode==='push'||g.mode==='ball'?1.04:g.mode==='ice'?.79:g.mode==='cannon'?1.23:1.55
+  const max=g.mode==='push'||g.mode==='ball'?1.04:g.mode==='ice'?.79:g.mode==='cannon'||g.mode==='regatta'?1.23:1.55
   if(offset>max){q.x=p.x+dx*max/offset;q.z=p.z+dz*max/offset}
   const elapsed=clamp((now-this.lastTime)/1000,.003,.083)
   if(this.last&&now-this.lastTime<190&&(!recent||now-recent.at>68)){

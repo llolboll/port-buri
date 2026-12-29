@@ -1,3 +1,6 @@
+import {pirate} from './pirates.js'
+import {SAILS,sailId,face} from './crews.js'
+import {racer} from './showdown-art.js'
 import {floorArt,FestivalArt} from './fairground.js';
 import {ledger as festivalLedger,roundDeck} from './festival.js';
 import * as T from 'three';
@@ -12,50 +15,9 @@ const $=q=>document.querySelector(q);
 const paintColors=[0xf64e4a,0x1ac9ea,0xffbb1d];
 const rgb=(hex)=>new T.Color(hex);
 const ledger={paint:'Плитки',cannon:'Очки',ice:'Очки',gates:'Очки',push:'Очки'};
-const verb={paint:'Рывок',cannon:'Огонь',ice:'Прыжок',gates:'Прыжок',push:'Толчок',cargo:'Рывок',ball:'Удар',fuse:'Рывок',beam:'Прыжок',forts:'Толчок'};
+const verb={paint:'Рывок',cannon:'Огонь',ice:'Прыжок',gates:'Прыжок',push:'Толчок',cargo:'Рывок',ball:'Удар',fuse:'Рывок',beam:'Прыжок',forts:'Толчок',kraken:'Прыжок',regatta:'Ускорение',stars:'Магнит'};
 const shipColors=[0xaf201d,0x106699,0xb85a14];
-function sailor(id){
- const col=paintColors[id],shade=shipColors[id],skin=[0xffb881,0xce8551,0xf5b569][id],hair=[0x532633,0x272233,0x773226][id];
- const root=new T.Group(),body=new T.Group(),k=new Kit(),arm=[],feet=[];
- root.add(body);
- k.cyl(0,.348,0,.249,.34,.538,col,10);
- k.cyl(0,.349,0,.268,.286,.149,shade,10);
- k.box(0,.436,.281,.154,.114,.044,edge);
- k.cyl(0,.849,0,.347,.216,.1,sail,11);
- k.cyl(0,.92,0,.294,.437,.193,skin,11);
- k.cyl(0,1.108,0,.437,.411,.379,skin,11);
- for(let d of [-1,1]){
-  k.box(d*.171,1.214,.398,.086,.133,.067,0x16273d);
-  k.box(d*.152,1.249,.435,.032,.04,.019,0xffffff);
-  k.box(d*.28,1.121,.329,.108,.053,.058,0xf57b5d);
-  k.gem(d*.433,1.221,0,.097,.119,.099,skin);
-  k.box(d*.079,.723,.344,.048,.045,.043,edge)
- }
- k.box(.012,1.085,.408,.107,.026,.03,hair);
- k.cyl(0,1.33,-.057,.467,.446,.238,hair,11);
- k.gem(0,1.201,-.287,.437,.356,.267,hair);
- k.cyl(0,1.413,0,.547,.556,.085,dark,12,PI/12);
- k.cyl(0,1.498,0,.54,.456,.208,col,12);
- k.cyl(0,1.706,0,.456,.269,.093,col,12);
- k.box(0,1.642,.467,.31,.169,.056,shade);
- k.gem(0,1.645,.497,.09,.117,.038,sail);
- k.cyl(0,1.792,0,.109,.099,.063,edge,9);
- k.line([-.29,1.634,-.163],[-.568,1.991,-.176],.089,sail,6,.05);
- k.line([-.462,1.818,-.183],[-.57,2.01,-.176],.091,sail,6,.006);
- k.gem(-.036,.825,-.37,.318,.245,.144,shade);
- k.tri([-.061,.858,-.402],[.388,.739,-.904],[.17,.588,-.847],col);
- body.add(k.mesh());
- for(let d of [-1,1]){
-  const a=new Kit();a.cyl(0,-.256,0,.129,.143,.316,col,8);
-  a.cyl(0,-.292,0,.127,.137,.08,sail,8);a.gem(0,-.369,.045,.149,.143,.151,skin);
-  let am=a.mesh();am.position.set(d*.351,.804,0);arm.push(am);body.add(am);
-  const f=new Kit();f.cyl(0,-.329,0,.123,.123,.329,dark,8);
-  f.box(0,-.339,.065,.247,.18,.341,timber);
-  let ft=f.mesh();ft.position.set(d*.152,.433,0);feet.push(ft);body.add(ft)
- }
- return {root,body,arm,feet}
-}
-function gunboat(id){
+function gunboat(id,sailStyle){
  const color=paintColors[id],shade=shipColors[id],root=new T.Group(),body=new T.Group(),k=new Kit();
  root.add(body);
  const verts=[[0,1.217],[.592,.516],[.612,-.523],[.412,-1.02],[-.412,-1.02],[-.612,-.523],[-.592,.516]];
@@ -69,7 +31,7 @@ function gunboat(id){
  k.box(0,.743,-.417,.818,.18,.628,0x15344a);
  k.box(0,.891,-.508,.937,.146,.792,color);
  k.cyl(0,.925,-.698,.144,.139,.408,dark,10);k.cyl(0,1.168,-.698,.156,.165,.096,edge,10);
- k.cyl(0,1.29,-.698,.027,.022,.478,timber,6);flag(k,0,1.747,-.698,.542,.267,color);
+ k.cyl(0,1.29,-.698,.027,.022,.478,timber,6);flag(k,0,1.747,-.698,.59,.32,sailStyle?SAILS[sailId(sailStyle)].flag:color);
  k.cyl(0,.482,.321,.338,.235,.284,dark,10);
  k.line([0,.638,.394],[0,.725,1.352],.134,0x1b2c3d,9,.109);k.line([0,.711,1.257],[0,.734,1.373],.148,brass,9,.146);
  k.line([0,.719,1.367],[0,.727,1.406],.105,dark,8);
@@ -130,7 +92,7 @@ function arenaScene(g,sim){
   for(let i=0;i<=16;i++)for(let d of [-1,1])buoy(k,(i/8-1)*w,d*(h+.247),i%2?0xdf4e36:0xffbd3f,.164);
   for(let i=0;i<9;i++)for(let d of [-1,1])buoy(k,d*(w+.32),(i/5-.8)*h,i%2?0xdf4e36:0xffbd3f,.164)
  }
- if(m==='paint'||m==='gates'||sim.festival&&!roundDeck(m))deck(k,w,h);
+ if(m==='paint'||m==='gates'||sim.festival&&!roundDeck(m)&&m!=='regatta')deck(k,w,h);
  if(sim.festival)floorArt(k,sim);
  if(m==='gates'){
   for(let j=0;j<20;j++){
@@ -163,13 +125,14 @@ export class MarineArena{
   this.w=w;this.sim=sim;this.mode=sim.mode;this.n=sim.players.length;this.g=new T.Group();this.r=randgen(sim.seed+9728);
   this.spacing=5;w.channel=this;w.setMode('trial');w.scene.add(this.g);this.root=root;this.captains=captains;
   this.waterSpeed=w.water.material.uniforms.race;
-  this.floor=this.mode==='cannon'?0:this.mode==='gates'?.615:.748;
+  this.floor=this.mode==='cannon'||this.mode==='regatta'?0:this.mode==='gates'?.615:.748;
   this.g.add(arenaScene(this.g,sim));
   this.cast=sim.players.map(p=>{
-   let item=this.mode==='cannon'?gunboat(p.id):sailor(p.id),sh=shadow(2.102,1.42,.817);
+   const captain=captains.find(c=>c.id===p.id)
+   let item=this.mode==='cannon'?gunboat(p.id,captain.sail):this.mode==='regatta'?racer(p.id,captain.sail):pirate(p.id,captain.skin),sh=shadow(2.102,1.42,.817);
    let halo=new T.Mesh(new T.RingGeometry(.508,.566,32),new T.MeshBasicMaterial({color:paintColors[p.id],side:T.DoubleSide}));
    halo.rotation.x=-PI/2;
-   if(this.mode==='cannon'){halo.scale.setScalar(2.246);sh.scale.set(1.38,1.88,1)}
+   if(this.mode==='cannon'||this.mode==='regatta'){halo.scale.setScalar(this.mode==='regatta'?1.77:2.246);sh.scale.set(1.38,1.88,1)}
    else {item.root.scale.setScalar(this.mode==='push'?1.053:.795)}
    this.g.add(item.root,sh,halo);
    return {...item,sh,halo}
@@ -181,20 +144,20 @@ export class MarineArena{
  makeHud(){
   const m=this.mode;
   this.root.innerHTML='<div class="contests '+m+'">'+this.captains.map((p,j)=>{
-   const mine=this.seat===p.id,keys=keyNames[this.seat!==null?0:p.id];return '<div class="competitor'+(mine?' myCaptain':'')+'" style="--pc:'+COLORS[p.id]+'"><div class="avatarRank">'+(p.id+1)+'</div><div class="playerbody"><div>'+player(p)+' <span class="sk">'+(m==='cannon'?'':ledger[m]||'Очки')+'</span></div><div class="ctrl">'+(p.bot?'Бот':this.seat!==null&&!mine?'Соперник':caps(keys.slice(0,4))+' <span class="do">'+caps([keys[4]])+(mine?' / пробел':'')+' '+verb[m]+'</span>')+'</div></div><span class="ctLead"></span><b class="pts">0</b><div class="charge"></div></div>'
+   const mine=this.seat===p.id,keys=keyNames[this.seat!==null?0:p.id];return '<div class="competitor'+(mine?' myCaptain':'')+'" style="--pc:'+COLORS[p.id]+'"><div class="avatarRank">'+face(p)+'<b>'+(p.id+1)+'</b></div><div class="playerbody"><div>'+player(p)+' <span class="sk">'+(m==='cannon'?'':ledger[m]||'Очки')+'</span></div><div class="ctrl">'+(p.bot?'Бот':this.seat!==null&&!mine?'Соперник':caps(keys.slice(0,4))+' <span class="do">'+caps([keys[4]])+(mine?' / пробел':'')+' '+verb[m]+'</span>')+'</div></div><span class="ctLead"></span><b class="pts">0</b><div class="charge"></div></div>'
   }).join('')+'</div><div class="arenaPins">'+this.captains.map(p=>'<span style="--pc:'+COLORS[p.id]+'">'+(p.id+1)+'</span>').join('')+'</div>';
   const all=sel=>[...this.root.querySelectorAll(sel)];
   this.ctrl=all('.ctrl');this.ctrlBase=this.ctrl.map(e=>e.innerHTML);this.scores=all('.pts');this.caps=all('.competitor');this.health=all('.sk');this.bars=all('.charge');this.pins=all('.arenaPins span')
  }
  position(){
   const a=this.w.width/this.w.height,cam=this.w.camera,m=this.mode;
-  const [ww,hh,angle]=m==='cannon'?[27.98,15.72,1.114]:m==='push'?[21.9,14.295,1.014]:m==='gates'?[21.4,11.38,.865]:roundDeck(m)?[18.5,m==='beam'?14.18:13.33,1.022]:[19.8,11.63,.994];
+  const [ww,hh,angle]=m==='kraken'?[22.14,18.43,1.067]:m==='regatta'?[27.98,16.9,1.136]:m==='cannon'?[27.98,15.72,1.114]:m==='push'?[21.9,14.295,1.014]:m==='gates'?[21.4,11.38,.865]:roundDeck(m)?[18.5,m==='beam'?14.18:13.33,1.022]:[19.8,11.63,.994];
   const view=this.w.height,top=$('.arena .ahead')?.offsetHeight||62,bottom=this.root.querySelector('.contests')?.offsetHeight+14||88;
   const height=this.space=Math.max(hh/(1-(top+bottom)/view),ww/a);
   let dy=height*(top-bottom)/view*.5;
   cam.left=-height*a*.5;cam.right=height*a*.5;cam.top=height*.5+dy;cam.bottom=-height*.5+dy;
-  const y=m==='cannon'?.573:1.04;
-  cam.position.set(0,y+S(angle)*52,C(angle)*52);cam.lookAt(0,y,0);cam.updateProjectionMatrix();cam.updateMatrixWorld()
+  const y=m==='cannon'||m==='regatta'?.573:1.04;
+  const focus=m==='kraken'?-1.51:0;cam.position.set(0,y+S(angle)*52,focus+C(angle)*52);cam.lookAt(0,y,focus);cam.updateProjectionMatrix();cam.updateMatrixWorld()
  }
  makeStage(){
   const m=this.mode,sim=this.sim;
@@ -329,7 +292,7 @@ export class MarineArena{
   });
   const pointMax=Math.max(...s.scores);
   this.cast.forEach(({root,body,arm,feet,sh,halo},i)=>{
-   const p=forecast?.j===i?forecast:s.players[i],out=p.out>0,water=m==='cannon',walk=clamp(Math.hypot(p.vx,p.vz)/3.7,0,1),y=water?.085+.047*S(t*2.7+i):this.floor;
+   const p=forecast?.j===i?forecast:s.players[i],out=p.out>0,water=m==='cannon'||m==='regatta',walk=clamp(Math.hypot(p.vx,p.vz)/3.7,0,1),y=water?.085+.047*S(t*2.7+i):this.floor;
    const dash=p.dash>0,ph=p.run;
    root.visible=halo.visible=sh.visible=!out;this.pins[i].hidden=out;
    if(!out){
@@ -352,7 +315,7 @@ export class MarineArena{
    }
    const score=String(p.points);if(this.scores[i].textContent!==score)this.scores[i].textContent=score;
    this.caps[i].classList.toggle('aheadscore',p.points===pointMax&&pointMax!==0);
-   let status=p.out?'Возврат':water?'♥'.repeat(Math.max(0,p.hp)):ledger[m]||festivalLedger(s,p);
+   let status=p.out?'Возврат':m==='cannon'?'♥'.repeat(Math.max(0,p.hp)):ledger[m]||festivalLedger(s,p);
    if(this.ctrl[i].classList.contains('autopilot')!==!!p.bot){
     this.ctrl[i].classList.toggle('autopilot',!!p.bot)
     this.ctrl[i].innerHTML=p.bot?'Бот':this.ctrlBase[i]

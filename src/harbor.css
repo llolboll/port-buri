@@ -1,0 +1,221 @@
+/* Wardrobe and the ready room */
+.bust,.paperShip{display:block;background-position:center;background-repeat:no-repeat;background-size:contain;pointer-events:none;aspect-ratio:1}
+#netBox.dock{--hue:#64e0ce;--line:#6396a24d;--gold:#ffdb8d;--cyan:#83e5dc;--muted:#aac8cf;box-sizing:border-box;width:min(952px,95vw);max-width:96vw;max-height:96vh;max-height:96dvh;padding:0;overflow:auto;scrollbar-color:#567784 #0b2732;border-radius:22px;border:1px solid #ac925c;background:radial-gradient(ellipse at 12% 2%,#124c56 0%,transparent 55%),linear-gradient(125deg,#0c3341,#061e2f 68%);box-shadow:0 36px 115px #000b,0 1px 0 #f7dd9a33 inset;color:#fff4d8;line-height:1.32;text-align:left;user-select:none;isolation:isolate}
+#netBox.dock::backdrop{background:radial-gradient(ellipse,#061b26a6,#00121dde)}
+#netBox.dock *{box-sizing:border-box}
+#netBox.dock header{height:56px;padding:0 28px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;color:var(--gold);font-size:12px;letter-spacing:1.6px}
+#netBox.dock header>b,#netBox.dock nav,#netBox.dock nav span,#netBox.dock nav i,.dock .railTitle,.dock footer{display:flex;align-items:center}
+#netBox.dock header>b{gap:9px}
+#netBox.dock nav{gap:24px;text-transform:none;font-size:13px;letter-spacing:0;color:#80a3af}
+#netBox.dock nav span{gap:8px;font-weight:700}
+#netBox.dock nav i,.dock .lookCard i{width:22px;height:22px;border-radius:50%;border:1px solid #467380;justify-content:center;line-height:1;font-size:12px;font-style:normal}
+#netBox.dock nav .current{color:var(--gold)}
+#netBox.dock nav .current i,.dock .lookCard i{background:var(--gold);color:#16343c;border-color:transparent}
+#netBox.dock nav .finished{color:var(--cyan)}
+#netBox.dock nav .finished i{background:#236365;color:#a8ffed}
+#netBox.dock #dockBack{min-height:32px;padding:0 2px;background:none;border:0;color:#cbdee3;font-size:13px;gap:6px}
+#netBox.dock button{gap:9px;min-height:43px;transition:background .16s ease,filter .16s ease,transform .15s ease,border-color .15s;border:1px solid #77acb674;color:#e3f2ef;font-weight:800;background:#16414e}
+#netBox.dock button:not(:disabled):hover{filter:brightness(1.16);border-color:#a6e8dfaa}
+#netBox.dock button:disabled{opacity:.55;cursor:default}
+#netBox.dock :focus-visible{outline:2px solid #89fff3;outline-offset:3px}
+#netBox.dock button.netPrimary{background:linear-gradient(180deg,#ffe4a8,#f2b854);border-color:#ffd180;color:#352513;box-shadow:inset 0 1px #fff3,0 3px 0 #9e6824;min-height:44px}
+#netBox.dock button.netMinor{background:none;border-color:transparent;color:var(--muted)}
+#netBox.dock #stopRoom,#netBox.dock #confirmClose{color:#ffb397}
+#netBox.dock input,#netBox.dock select{background:#051f2d;border:1px solid #60909a8c;min-height:42px;width:100%;margin:0;border-radius:10px;padding:9px 14px;font:700 15px Manrope;color:#f6faf3;user-select:text}
+#netBox.dock input::placeholder{font-weight:600;color:#82a8b3}
+#netBox.dock h2{color:#fff2cf;font:700 clamp(28px,4.2vh,38px)/1.07 Alegreya,serif;letter-spacing:-.7px;margin:0 0 17px}
+#netBox.dock p{color:var(--muted);font:600 14px/1.53 Manrope;margin:0}
+#netBox.dock .netError,#netBox.dock p.netError{color:#ffb397}
+#netBox.dock .dockPage{padding:21px 28px 25px}
+.dock footer{gap:12px;justify-content:flex-end;margin-top:19px;border-top:1px solid var(--line);padding-top:17px}
+#netBox.dock footer p{flex:1;font-size:13px;line-height:1.45}
+.dock footer button{white-space:nowrap}
+.wardrobe{display:grid;grid-template-columns:32.5% 1fr;gap:26px}
+.crewPoster{background:radial-gradient(circle at 50% 33%,color-mix(in srgb,var(--hue) 34%,transparent),transparent 61%),linear-gradient(#0b222fc9,#081e2f);border:1px solid color-mix(in srgb,var(--hue) 48%,#132633);border-radius:16px;box-shadow:inset 0 0 0 4px #0e2736,inset 0 0 0 5px #94c2b029;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;padding:16px 21px 20px;overflow:hidden}
+.posterArt{height:clamp(165px,27vh,229px);width:100%;position:relative;display:grid;place-items:center}
+.posterArt .rose{width:76%;max-height:96%;aspect-ratio:1;position:absolute;border-radius:50%;border:1px solid var(--hue);outline:1px solid var(--hue);outline-offset:7px;opacity:.46}
+.posterArt .rose:before,.posterArt .rose:after{content:'';position:absolute;inset:-16px;border-radius:inherit;background:repeating-conic-gradient(var(--hue) 0deg 1deg,transparent 1deg 6deg);mask:radial-gradient(closest-side,transparent 96%,#000 97%)}
+.posterArt .rose:after{inset:-23px;background:repeating-conic-gradient(var(--hue) 0deg 2deg,transparent 2deg 30deg);mask:radial-gradient(closest-side,transparent 91%,#000 92%)}
+#portrait{height:100%;aspect-ratio:1;position:absolute;max-width:110%;display:flex;align-items:center;justify-content:center}
+.largeBust{position:relative;height:100%;filter:drop-shadow(0 11px 9px #07111a72)}
+.crewPoster h3{margin:5px 0 0;font:700 34px/1.06 Alegreya,serif;color:#fff3d4}
+#epithet{color:var(--hue);font-size:14px;font-weight:800;text-align:center;padding:4px 0}
+.crewPoster label{width:100%;font-size:12px;font-weight:700;margin:14px 0 6px;color:#c7e0e4}
+.outfits{display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-width:0}
+.railTitle{justify-content:space-between;gap:12px}
+.railTitle b{font-size:15px;color:#ffe9bc}
+.railTitle span{font-size:13px;font-weight:700;color:#add2d5}
+.skinRack,.sailRack{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.sailRack{grid-template-columns:repeat(4,minmax(0,1fr))}
+.skinRack+.railTitle{margin-top:5px}
+#netBox.dock button.lookCard{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;overflow:hidden;background:radial-gradient(ellipse at 50% 57%,color-mix(in srgb,var(--hue) 22%,transparent),transparent 75%),#102f40;border:1px solid #39606e;border-radius:13px;padding:5px 6px;min-height:0}
+#netBox.dock button.lookCard[aria-pressed=true]{border-color:#ffdb85;box-shadow:inset 0 0 0 1px #ffdb85;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--hue) 32%,transparent),transparent 85%),#293d3d;color:#ffe2a1}
+.lookCard .bust{height:clamp(72px,11.8vh,102px);max-width:100%;transition:transform .18s ease-out;filter:drop-shadow(0 4px 4px #020e157a)}
+.lookCard .paperShip{height:clamp(58px,9vh,88px);max-width:100%;transition:transform .18s ease-out}
+.lookCard:hover .bust,.lookCard:hover .paperShip{transform:translateY(-2px) scale(1.035)}
+.lookCard b{display:block;font:800 13px/1.5 Manrope}
+.lookCard i{display:none;align-items:center;position:absolute;top:7px;right:7px}
+.lookCard[aria-pressed=true] i{display:flex}
+#netBox.dock .sailRack button.lookCard{padding:2px 6px}
+@media(max-height:710px) and (min-width:751px){
+ #netBox.dock .dockPage{padding:13px 22px 16px}
+ #netBox.dock h2{margin-bottom:11px}
+ #netBox.dock header{height:44px;padding-inline:22px}
+ .dock footer{margin-top:12px;padding-top:12px}
+ .skinRack,.sailRack{gap:7px}
+ .crewPoster{padding-block:11px 14px}
+ .crewPoster label{margin:8px 0 5px}
+ .crewPoster h3{font-size:30px}
+}
+@media(max-width:750px){
+ #netBox.dock .dockPage{padding:15px}
+ #netBox.dock header{height:48px;padding-inline:15px}
+ #netBox.dock header>b{display:none}
+ #netBox.dock nav{font-size:12px;gap:10px}
+ #netBox.dock nav span{gap:4px}
+ .wardrobe{grid-template-columns:1fr;gap:12px}
+ .crewPoster{padding:11px 14px;display:grid;grid-template-columns:30% 1fr;gap:0 8px;justify-items:start}
+ .posterArt{grid-row:span 4;height:124px}
+ .crewPoster label{margin:5px 0}
+ .crewPoster h3{font-size:27px}
+ .posterArt .rose{display:none}
+ .dock footer{flex-wrap:wrap}
+ #netBox.dock footer p{flex-basis:100%}
+ #netBox.dock footer button{padding:8px 11px;font-size:13px;flex:1}
+ .skinRack,.sailRack{gap:6px}
+ .lookCard .bust{height:72px}
+ .lookCard .paperShip{height:65px}
+ .lookCard i{top:3px;right:3px;width:17px;height:17px}
+}
+.dressLocal{border-radius:15px;display:flex;align-items:center;justify-content:center;gap:7px;line-height:1;font-size:13px;font-weight:800;min-height:44px;background:color-mix(in srgb,var(--pc) 9%,#061d29);border:1px solid color-mix(in srgb,var(--pc) 55%,#173342);color:var(--pc);padding:3px 14px 3px 6px}
+.dressLocal .bust{height:clamp(38px,6.6vh,55px)}
+.dressLocal:hover{filter:brightness(1.28)}
+.crewcell>strong.portraitNumber,.avatarRank,.competitor.myCaptain .avatarRank{position:relative;background:color-mix(in srgb,var(--pc) 26%,#092333);overflow:visible}
+.crewcell>strong.portraitNumber{width:2.22em;height:2.22em}
+.avatarRank{border:1px solid var(--pc)}
+.crewcell .portraitNumber .bust,.avatarRank .bust{width:110%;position:absolute;bottom:2%}
+.crewcell .portraitNumber>b,.avatarRank>b{position:absolute;right:-5px;bottom:-4px;display:grid;place-items:center;min-width:16px;height:16px;border-radius:20px;background:var(--pc);border:1px solid #082433;color:#07212a;font:800 11px/1 Manrope}
+@media(max-height:700px){
+ .captainchoice .dressLocal{position:absolute;left:12px;top:10px;padding:0 2px;min-height:30px;border-radius:12px}
+ .captainchoice .dressLocal span{display:none}
+ .captainchoice .dressLocal .bust{height:36px}
+}
+#netBox.dock.joinPage{width:min(644px,96vw)}
+#netBox.dock .joinDock label,#netBox.dock .gameSetup label{display:block;color:#ffdd9b;font-size:14px;font-weight:800;margin:18px 0 8px}
+#netBox.dock .miniProfile,.inviteField,.dockSeats,.choices,.choices button>span,.launchTitle,.shareStrip,.berthTitle,.statusDot{display:flex;align-items:center;gap:10px}
+#netBox.dock .miniProfile{background:#092736;padding:10px 14px;border:1px solid var(--line);border-radius:14px;gap:14px}
+#netBox.dock .miniProfile b{display:block;font:700 22px/1.2 Alegreya,serif}
+.miniProfile .bust{width:64px}
+.miniProfile div,#netBox.dock .inviteField input,.dock footer .space,.dockSeats button,.choices button{flex:1}
+#netBox.dock #roomInput{font-size:19px;letter-spacing:1.6px}
+#netBox.dock #invitePreview{margin:12px 0 0;min-height:27px}
+#netBox.dock #invitePreview strong{display:block;font-size:15px;margin-bottom:4px;color:#e3faf7}
+#invitePreview .dockSeats{margin:12px 0 8px}
+#netBox.dock .dockSeats button{min-height:38px;font-size:13px;padding:8px 7px}
+#netBox.dock .dockSeats button:disabled{opacity:.79;background:#092637}
+.dockSeats button span{color:var(--pc)}
+#netBox.dock .joinDock footer{flex-wrap:wrap}
+#netBox.dock #recentRoom{font-size:12px;margin-right:auto;padding:5px 1px}
+.gameSetup{display:grid;grid-template-columns:1fr 30%;gap:26px}
+#netBox.dock .gameSetup label:first-child{margin-top:0}
+#netBox.dock .choices button{font-size:14px;padding:10px 8px;display:flex;flex-direction:column;gap:3px;white-space:normal}
+#netBox.dock .choices button small{color:#abd2df;font:700 12px/1.4 Manrope;margin:0}
+#netBox.dock .choices button span{justify-content:center;gap:7px}
+#netBox.dock .dockSeats [aria-pressed=true],#netBox.dock .choices [aria-pressed=true]{color:var(--gold);border-color:#f3c26c;box-shadow:inset 0 0 0 1px #dab3718f;background:linear-gradient(149deg,#3b4740,#28393b)}
+#netBox.dock .choices [aria-pressed=true] small{color:#e4d6af}
+.settingSheet{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:11px 20px 20px;border-radius:15px;border:1px solid #568c9759;background:radial-gradient(ellipse at 50% 20%,#2b6473 0%,transparent 65%),#0a2533}
+.settingSheet hr{border:0;border-top:1px solid var(--line);width:95%;margin:15px auto}
+.settingSheet .bust{width:clamp(98px,17vh,160px);filter:drop-shadow(0 6px 6px #0518246e)}
+.settingSheet b,.settingSheet h3,#netBox .launchTitle h3,#crewList h3{font:700 24px/1.12 Alegreya,serif;margin:3px 0 5px}
+#netBox.dock .settingSheet small{margin:0;color:var(--cyan);font-weight:700}
+#netBox.dock .settingSheet p{font-size:13px}
+#netBox.dock .settingSheet p+p{margin-top:11px;color:#ffdf9d}
+#netBox.dock.readyRoom h2{display:none}
+.launchTitle{justify-content:space-between}
+#netBox .launchTitle h3{font-size:30px;color:#fff4d8}
+#numReady{flex-shrink:0;color:#a6f1d8;padding:8px 13px;border-radius:10px;border:1px solid #4a9d8b63;background:#13534f87;font-size:14px}
+.shareStrip{background:#041d29a6;border:1px solid #4f839378;border-radius:15px;margin:17px 0;padding:10px 13px;gap:11px}
+.shareStrip label{color:var(--muted);font:700 13px/1.32 Manrope;max-width:65px}
+#netBox.dock .shareStrip #roomCode{font:800 clamp(18px,2.1vw,25px)/1 Manrope;letter-spacing:1.4px;cursor:text;color:#ffe0a2;display:block;margin:0;background:transparent;user-select:all;white-space:nowrap;line-height:1.35;padding:0;border:0}
+#netBox.dock .shareStrip #roomLink{font-size:12px;min-width:40px;color:#b8d7e0;flex:1;max-width:none;padding:7px 10px;min-height:38px}
+#netBox.dock .shareStrip button{font-size:13px;min-height:38px;padding:7px 11px;white-space:nowrap;gap:6px}
+#netBox.dock .shareStrip button .i{height:16px;width:16px}
+#netBox.dock .shareStrip #copyRoom{background:#195960;color:#c1fff4;border-color:#51b3aa80}
+#crewList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin:12px 0 15px}
+.crewBerth{display:flex;flex-direction:column;align-items:center;padding:14px 12px 16px;border-radius:17px;color:var(--pc);background:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--pc) 22%,transparent),transparent 75%),#102f40;border:1px solid color-mix(in srgb,var(--pc) 43%,#163543)}
+.crewBerth.myBerth{border-color:var(--pc);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pc) 19%,transparent)}
+.crewBerth.emptyBerth{border-style:dashed;background:#092534a8}
+.berthTitle{font-size:13px;font-weight:800;align-self:start;gap:7px}
+.berthTitle i{width:23px;height:23px;border-radius:50%;display:grid;place-items:center;background:var(--pc);color:#082337;font:800 13px Manrope}
+.readyArt{height:clamp(106px,18.3vh,168px);width:100%;display:flex;align-items:center;justify-content:center;position:relative}
+.readyArt .i{color:#617e8a}
+.readyArt .bust{height:98%;filter:drop-shadow(0 11px 8px #0825348a);transform:translateX(-11%)}
+.readyArt .paperShip{position:absolute;right:5%;height:53%;bottom:3%;filter:drop-shadow(0 5px 5px #06141caa)}
+#crewList h3{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff1cf}
+#crewList .crewBerth>span{font-size:13px;color:#bed3dc;font-weight:700;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#netBox.dock .slotFree,.statusDot{margin-top:14px;min-height:29px;font:800 13px/1.35 Manrope;border-radius:50px;padding:6px 12px;color:#ffda8f;background:#55452b77;gap:7px}
+.statusDot:before{display:block;content:'';border-radius:100%;width:7px;height:7px;background:currentColor}
+.statusDot.isReady{color:#a7ffd5;background:#176553b8}
+.emptyBerth .statusDot{color:#a4bcce;background:#143443}
+.readyRoom #netInfo{text-align:center}
+#netBox.dock #readySeat{min-width:165px}
+@media(max-height:700px) and (min-width:751px){
+ #netBox.dock .gameSetup label{margin:10px 0 6px}
+ #netBox.dock .choices button{padding:7px 5px;min-height:38px}
+ #netBox.dock #crewList{margin-block:10px}
+ #netBox.dock .shareStrip{margin:11px 0;padding:7px 10px}
+ .crewBerth{padding:9px}
+ .statusDot{margin-top:9px}
+}
+@media(max-width:850px){
+ .gameSetup{grid-template-columns:1fr}
+ .settingSheet{display:none}
+ .shareStrip{flex-wrap:wrap}
+ #netBox.dock .shareStrip #roomLink{display:none}
+ #netBox.dock .shareStrip{justify-content:center}
+ .crewBerth{padding:10px 4px}
+ .readyArt .bust{width:85%;height:auto}
+ #crewList{gap:6px}
+ .readyArt .paperShip{height:auto;width:42%}
+ .dock footer .space{display:none}
+ #netBox.dock .dockSeats button,#netBox.dock .choices button{font-size:12px}
+}
+@media(max-width:600px){
+ #netBox.dock nav{font-size:11px;gap:7px}
+ #netBox.dock header>b{display:none}
+ #netBox.dock #dockBack{font-size:12px}
+ #netBox.dock .shareStrip button,#netBox.dock .miniProfile button,#netBox.dock .inviteField button{font-size:12px;padding:6px}
+ #netBox.dock .dockSeats,.choices{gap:5px}
+ #netBox.dock .choices button{padding:6px;min-height:38px}
+ .launchTitle{flex-wrap:wrap}
+ #crewList .crewBerth>span,.berthTitle,.statusDot{font-size:11px}
+ #crewList h3{font-size:17px}
+ .readyArt{height:85px}
+ .statusDot{padding:4px;gap:3px}
+ #netBox.dock .shareStrip #roomLink{display:block;flex-basis:100%}
+}
+.keyinfo .trialBust,.seriesStand .trialBust{display:inline-block;vertical-align:middle;width:39px;margin:-4px 4px 0 -3px}
+.seriesStand{padding:10px 0 0;text-align:center}
+.seriesStand h3{margin:0 0 9px}
+.seriesStand .center{gap:16px}
+.autoSeries{color:#7fe9d2;display:block;margin-top:3px}
+#netBox.dock .shareStrip button,#netBox.dock footer button{flex-shrink:0}
+#netBox.dock.readyRoom header{justify-content:space-between}
+#netBox.dock.readyRoom header:after{content:'';width:105px}
+#netBox.dock.readyRoom .shareStrip #roomLink{min-width:45px}
+#netBox.dock .shareStrip label{flex-shrink:0}
+@media(min-width:851px) and (max-width:972px){#netBox.dock .shareStrip button{padding-inline:7px;gap:2px;font-size:12px}.shareStrip{gap:7px}}
+@media(max-width:750px){#netBox.dock.readyRoom header:after{display:none}}
+@media(max-height:650px){#netBox.dock .shareStrip{margin-block:9px}.readyArt{height:94px}}
+.gateNeedle{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;background:#ffdf83;color:#062035;transform-origin:50% 50%}
+.gateNeedle[hidden]{display:none}
+.gateNeedle svg{stroke-width:3}
+#lookout:not(.enabled) .povMouse{display:none}
+#lookout .povMouse{font-size:.8rem;padding-inline:.63rem;color:#c0ece9}
+#lookout.freeLook .povMouse{color:#92f6d1;border-color:#70d3bf75}
+#lookout[data-kind=action] .povHint.hintNow,#lookout[data-kind=road] .povHint.hintNow{display:block;bottom:calc(6rem + var(--pad))}
+#lookout .povHint{animation:none}
+#lookout .povHint.hintNow{animation:hideHint .5s ease 3.3s forwards}
+@media(max-width:1210px){#lookout .povMouse{padding-inline:.4rem;font-size:.73rem}#lookout .povName span{max-width:5.3rem}}
+@media(max-width:1000px){#lookout .povMouse{display:none}}
+@media(prefers-reduced-motion:reduce){.lookCard .bust,.lookCard .paperShip,#netBox.dock button{transition:none}}

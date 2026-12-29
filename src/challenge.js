@@ -1,3 +1,4 @@
+import {face} from './crews.js'
 import {statusLine} from './festival.js';
 import * as L from './puzzles.js';
 import {Contest,keyNames,bindings,normalizeKey} from './contests.js';
@@ -34,6 +35,7 @@ export class Challenge{
  constructor(world,test,people,finish,fx,practice=false,s=null,seat=null){
   this.seat=seat;
   this.w=world;this.holder=$('#layer');this.t=test;this.people=people;this.finish=finish;this.fx=(...a)=>{if(!this.muted)fx(...a)};this.practice=practice;
+  this.series=test.cause==='friendly'?s?.series:null
   this.s=s;this.multi=test.ids.length>1;this.captains=test.ids.map(id=>people[id]);
   this.mode=this.multi?(test.type>=3?'action':['road','shots','react'][test.type]):['road','flags','lock','pipe','shots','load'][test.type];
   this.data=(this.multi?RACES:SOLO)[test.type];this.phase='intro';this.time=0;this.paused=false;
@@ -53,7 +55,11 @@ export class Challenge{
   if(this.league)description='Кубок архипелага · '+this.t.stage+' / '+this.t.outOf+'. За места дают 4, 2 и 1 очко в общий зачёт.';
   if(!market){
    const b=stageReward(s),p=cur(s);
-   if(cause==='friendly')description='Товарищеская игра втроём. После финиша вернёмся на карту. Ход, деньги и слава останутся у капитанов.'
+   if(this.series){
+    const c=this.series
+    description=(c.total>1?'Кубок · '+(c.results.length+1)+' из '+c.total+'. За места дают 4, 2 и 1 очко. ':'')+
+     (this.seat!==null?'<span class="autoSeries">Автостарт через несколько секунд</span>':'')
+   }else if(cause==='friendly')description='Товарищеская игра втроём. После финиша вернёмся на карту. Ход, деньги и слава останутся у капитанов.'
    else if(cause==='cup'||cause==='clash')description='За места дают 4 / 2 / 1 славы и 25 / 15 / 8 монет. При общей ничьей все получают вторую награду.';
    else if(cause==='race')description='Награды за места · '+star(12)+' '+star(7)+' '+star(3)+'. При полном равенстве все получают по 6 славы.';
    else if(cause==='raid')description='Победи в дуэли и выкупи причал за '+gold(purchasePrice(s,p.pos))+'. Ничья в пользу защитника. При поражении уплатишь обычную пошлину.';
@@ -61,7 +67,7 @@ export class Challenge{
    else description='Победа · '+gold(b.cash)+' '+star(b.vp)+' '+wind(b.wind)+' &nbsp; Поражение · '+gold(-b.loss)
   }
   return '<div class="scrim"><section class="panel testintro"><div class="scroll"><div class="testcrest">'+ic(d.icon,45)+'</div><div class="overline center">'+(this.league?'Кубок архипелага':market?'Тренировка':cause==='raid'?'Абордаж':cause==='race'?'Финал главы':cause==='friendly'?'Общая арена':cause==='clash'?'Кубок острова':cause==='cup'?'Арена раунда':'Личное испытание')+' · '+['Лёгкое','Сложное','Мастер','Легенда'][this.t.level]+'</div><h2>'+d.name+'</h2><p>'+d.desc+'</p><div class="sheet">'+instructions(this.t,this.mode,s)+'</div>'+
-   (this.mode==='action'?'<small>Первые четыре клавиши — движение. Последняя — '+d.verb.toLowerCase()+'.</small>':'')+row(this.captains.map((p,j)=>'<div class="keyinfo">'+player(p)+'<div>'+this.keys(j)+'</div></div>').join(''),'center wrap')+
+   (this.mode==='action'?'<small>Первые четыре клавиши — движение. Последняя — '+d.verb.toLowerCase()+'.</small>':'')+row(this.captains.map((p,j)=>'<div class="keyinfo">'+face(p,'trialBust')+player(p)+'<div>'+this.keys(j)+'</div></div>').join(''),'center wrap')+
    '<p class="stakes">'+description+'</p>'+
    row(btn('ch:quit',market?'Назад':'Отказаться','','link')+btn('ch:start','Начать','play','primary big grow'),'wrap')+'</div></section></div>'
  }
@@ -83,7 +89,7 @@ export class Challenge{
    case 'road':{
     this.game=L.road(seed,lev,this.multi);
     this.runners=this.pts.map(()=>({x:1,lane:1,next:0,picked:[],hit:-1,flash:0}));
-    this.channel=new Channel(this.w,t.ids,this.game);
+    this.channel=new Channel(this.w,t.ids,this.game,this.captains);
     this.root.innerHTML='<div class="seaRace">'+this.captains.map((p,j)=>'<div class="course" style="--pc:'+COLORS[p.id]+'">'+row(player(p)+'<b id="pts'+j+'">0</b>','racer')+'<div class="laneFlash" id="lane'+j+'"></div>'+row(btn('ch:steer:'+j+':-1',labels[this.controls[j]][0],'left','dark')+btn('ch:steer:'+j+':1',labels[this.controls[j]][1],'right','dark'),'center steering')+'</div>').join('')+'</div>';
     this.channel.paint(0,this.runners);this.resize();this.raceStatus();break
    }
@@ -273,12 +279,12 @@ export class Challenge{
  confirmQuit(){
   if(this.practice){this.end(null);return}
   if(this.phase==='live')this.paused=true;
-  this.holder.insertAdjacentHTML('beforeend','<div id="quitLayer" class="scrim"><div class="panel narrow"><div class="scroll"><h2>Отказаться?</h2><p>'+(this.t.cause==='friendly'?'Вернуться на карту без наград?':['cup','clash'].includes(this.t.cause)?'Все получат 2 славы и 15 монет.':this.t.cause==='race'?'Все получат по 6 славы. Пропускайте только с согласия троих.':this.t.cause==='raid'?'Оборона победит. Пошлину придётся заплатить.':'Отказ считается поражением.')+'</p>'+row(btn('ch:cancel','Вернуться','','primary grow')+btn('ch:giveup','Отказаться','','warn grow'))+'</div></div></div>')
+  this.holder.insertAdjacentHTML('beforeend','<div id="quitLayer" class="scrim"><div class="panel narrow"><div class="scroll"><h2>Отказаться?</h2><p>'+(this.series?.total>1?'Прервать кубок для всех и перейти на карту?':this.t.cause==='friendly'?'Вернуться на карту без наград?':['cup','clash'].includes(this.t.cause)?'Все получат 2 славы и 15 монет.':this.t.cause==='race'?'Все получат по 6 славы. Пропускайте только с согласия троих.':this.t.cause==='raid'?'Оборона победит. Пошлину придётся заплатить.':'Отказ считается поражением.')+'</p>'+row(btn('ch:cancel','Вернуться','','primary grow')+btn('ch:giveup','Отказаться','','warn grow'))+'</div></div></div>')
  }
  action(a,n,v){
   if($('#quitLayer')){
    if(a==='cancel'){$('#quitLayer').remove();if(this.phase==='live')this.pause(false)}
-   else if(a==='giveup'){this.pts=this.captains.map(()=>0);this.result(false,'Отказ от испытания.')}
+   else if(a==='giveup'){this.abandoned=!!this.series;this.pts=this.captains.map(()=>0);this.result(false,'Отказ от испытания.')}
    return
   }
   if(a==='quit')return this.confirmQuit();
@@ -333,20 +339,31 @@ export class Challenge{
   if(this.phase==='result')return;
   this.phase='result';this.paused=false;
   this.final={type:'done',seed:this.t.seed,won,scores:this.pts};
+  if(this.abandoned)this.final.abandon=true
+  const series=this.series,next=series?.rounds[series.results.length+1],tour=series?.total>1&&!this.abandoned
   const multi=this.multi,score=this.mode==='road'||this.mode==='shots';
   const title=multi?this.t.cause==='raid'?(this.pts[0]>this.pts[1]?'Абордаж удался':'Оборона устояла'):'Итоги состязания':won?'Испытание пройдено':'Испытание не пройдено';
-  const awards=this.league||this.t.cause==='cup'||this.t.cause==='clash'?cupAwards(this.pts):!this.practice&&this.t.cause==='race'?chapterAwards(this.pts):null;
+  const awards=tour||this.league||this.t.cause==='cup'||this.t.cause==='clash'?cupAwards(this.pts):!this.practice&&this.t.cause==='race'?chapterAwards(this.pts):null;
   const order=this.captains.map((p,i)=>({p,i,value:this.pts[i]})).sort((a,b)=>b.value-a.value);
   const rows=order.map(({p,i,value})=>{
    const rank=1+this.pts.filter(x=>x>value).length;
    const gift=awards?.[i];
-   return row('<span class="rankmedal">'+rank+'</span><span class="grow">'+player(p)+'</span><b>'+value+' очк.</b>'+(gift?star('+'+gift.vp)+(gift.cash&&!this.league?gold('+'+gift.cash):''):''),'prizerow')
+   return row('<span class="rankmedal">'+rank+'</span><span class="grow">'+player(p)+'</span><b>'+value+' очк.</b>'+(gift?star('+'+gift.vp)+(gift.cash&&!this.league&&!tour?gold('+'+gift.cash):''):''),'prizerow')
   }).join('');
   this.holder.innerHTML='<div class="scrim"><section class="panel testintro"><div class="scroll">'+ic(won||multi?'trophy':'anchor',46,'gold')+'<h2>'+title+'</h2><p>'+this.data.name+'</p>'+
    (multi||score?'<div class="sheet">'+rows+'</div>':'')+
    (!multi&&text?'<p>'+esc(text)+'</p>':'')+
    row(this.league?btn('ch:finish','К зачёту кубка','trophy','primary big full'):this.practice?btn('ch:retry','Повторить','refresh','dark grow')+btn('ch:finish','К испытаниям','arrow','primary grow'):btn('ch:finish','Продолжить','arrow','primary big full'))+'</div></section></div>';
   this.fx(won||multi?'bell':'crash')
+ }
+ ranking(next){
+  const c=this.series,legs=c.results.concat([this.pts])
+  const totals=[0,0,0]
+  for(const leg of legs)cupAwards(leg).forEach(({vp},id)=>totals[id]+=vp)
+  const sorted=this.captains.slice().sort((a,b)=>totals[b.id]-totals[a.id])
+  return '<div class="seriesStand"><h3>'+(next?'Кубок · '+legs.length+' из '+c.total:'Итоги кубка')+'</h3>'+
+   row(sorted.map(p=>'<div>'+face(p,'trialBust')+player(p)+' '+star(totals[p.id])+'</div>').join(''),'center wrap')+
+   '<p>'+(next?'Дальше · '+esc(RACES[next.type].name):'Победа · '+sorted.filter(p=>totals[p.id]===totals[sorted[0].id]).map(p=>esc(p.name)).join(' и '))+'</p></div>'
  }
  end(value){
   this.channel?.dispose();this.channel=null;this.phase='end';this.holder.innerHTML='';document.body.classList.remove('testing');this.finish(value)

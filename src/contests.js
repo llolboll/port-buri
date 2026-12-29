@@ -150,6 +150,7 @@ export class Contest{
   }
   for(const key of ['stun','cool','flash','guard','dash'])p[key]=Math.max(0,p[key]-dt);
   const keys=p.pressed,m=this.mode;
+  if(p.magnet)p.magnet=Math.max(0,p.magnet-dt);
   const held=i=>keys.has(i)||p.pending.has(i);
   let x=held(3)-held(1),z=held(2)-held(0),d=Math.hypot(x,z)||1;
   p.pending.clear();
@@ -160,12 +161,14 @@ export class Contest{
   p.face+=diff*Math.min(1,dt*22);
   if((p.tap||m==='cannon'&&keys.has(4))&&!p.cool&&!p.stun){
    if(m==='cannon'){p.cool=this.reload;this.fire(p)}
-   else if(m==='gates'||m==='ice'||m==='beam')this.jump(p);
+   else if(m==='gates'||m==='ice'||m==='beam'||m==='kraken')this.jump(p);
+   else if(m==='stars'){p.cool=this.reload;p.magnet=.92;this.event('dash',p,p.id,.69)}
+   else if(m==='regatta'){p.cool=this.reload;p.dash=.197;this.event('dash',p,p.id)}
    else{p.cool=this.reload;p.dash=m==='push'?.219:m==='ball'?.146:this.festival?.197:.25;this.event('dash',p,p.id)}
   }
   p.tap=false;
-  const grip=m==='push'?5.72:m==='ice'?11.65:m==='cannon'?9:20;
-  if(p.dash){p.vx=p.dx*(m==='push'?15.91:13.21);p.vz=p.dz*(m==='push'?15.91:13.21)}
+  const grip=m==='push'?5.72:m==='ice'?11.65:m==='regatta'?8.41:m==='cannon'?9:20;
+  if(p.dash){p.vx=p.dx*(m==='push'?15.91:m==='regatta'?18.9:13.21);p.vz=p.dz*(m==='push'?15.91:m==='regatta'?18.9:13.21)}
   else if(!p.stun){
    const speed=this.speed*(m==='fuse'&&p.j===this.fuse.carrier?1.13:m==='cargo'&&p.carry>=0?.87:1)
    p.vx+=(x*speed-p.vx)*dt*grip;p.vz+=(z*speed-p.vz)*dt*grip
@@ -176,7 +179,7 @@ export class Contest{
    p.vy-=22.6*dt;p.y+=p.vy*dt;
    if(p.y<=0){p.y=p.vy=0;p.ground=true;this.event('dust',p,p.id)}
   }
-  if(m==='cannon')for(let t of this.reefs){
+  if(m==='cannon'||m==='regatta')for(let t of this.reefs){
    const d=dist(p,t),r=this.radius+t.r;if(d<r&&d>0){p.x=t.x+(p.x-t.x)/d*r;p.z=t.z+(p.z-t.z)/d*r}
   }
   this.bounds(p)

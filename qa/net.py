@@ -33,10 +33,7 @@ with sync_playwright() as pw:
   if not live:h.screenshot(path='qa/start27.png')
   h.click('[data-act=online]')
   h.click('#newRoom')
-  h.click('[data-act=start]')
   expect(h.locator('#hostRoom')).to_be_visible(timeout=25000)
-  if not live:
-   h.evaluate('portQA.game.first=portQA.game.active=1;portQA.play()')
   h.click('#hostRoom')
   expect(h.locator('#roomLink')).to_be_visible(timeout=65000)
   link=h.input_value('#roomLink')
@@ -48,12 +45,15 @@ with sync_playwright() as pw:
   expect(g.locator('#joinRoom')).to_be_visible(timeout=30000)
 
   g.click('#joinRoom')
-  expect(g.locator('#netBar')).to_contain_text('Игрок 2',timeout=40000)
+  expect(g.locator('#readySeat')).to_be_visible(timeout=40000)
+  h.click('#readySeat');g.click('#readySeat')
   z=page(invitation,960,640)
   z.click('#joinRoom')
+  z.click('#readySeat')
+  expect(g.locator('#netBar')).to_contain_text('Игрок 2',timeout=40000)
   expect(z.locator('#netBar')).to_contain_text('Игрок 3',timeout=40000)
   print('Joined 2 and 3')
-  h.click('#toBoard')
+  expect(h.locator('#netBar')).to_be_visible(timeout=35000)
   if not live:
    g.evaluate('portQA.world.adjust(.3,.4)')
    assert h.evaluate('portQA.world.yaw')!=g.evaluate('portQA.world.yaw')

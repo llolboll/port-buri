@@ -3,4 +3,5 @@ build/
 .env*
 qa/*.png
 qa/*.json
+qa/localpg/
 __pycache__/

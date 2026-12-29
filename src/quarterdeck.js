@@ -1,3 +1,4 @@
+import {SAILS} from './crews.js'
 import * as T from 'three'
 import {Kit,paint,PI,TAU,S,C,timber,brass,edge,flag,randgen} from './art.js'
 const hull=0x613124,iron=0x35405c,rope=0xffdea3,oak=0xba5e2e
@@ -33,7 +34,7 @@ function lantern(k,x,y,z){
  k.cyl(x,y+.278,z,.11,.036,.088,iron,6)
  k.gem(x,y+.362,z,.027,.039,.027,edge)
 }
-export function quarterdeck(color,gun=false){
+export function quarterdeck(color,gun=false,sail=0){
  const k=new Kit(),r=randgen(6255634)
  const width=z=>.895-.37*Math.pow(Math.max(0,-z)/2.39,3)
  for(let i=0;i<27;i++){
@@ -81,21 +82,30 @@ export function quarterdeck(color,gun=false){
   k.cyl(0,.51,-1.057,.068,.071,.393,iron,8)
   const helm=wheel();helm.position.set(0,.877,-.96);root.add(helm);root.userData.wheel=helm
   k.cyl(.55,1.048,-2.313,.019,.016,.756,brass,7)
-  flag(k,.55,1.762,-2.313,.36,.225,color)
+  flag(k,.55,1.762,-2.313,.4,.236,sail?SAILS[sail].flag:color)
+  if(sail===1){
+   k.gem(.701,1.659,-2.258,.051,.056,.023,0xffefd3)
+   k.line([.662,1.573,-2.257],[.75,1.618,-2.257],.009,edge,4)
+   k.line([.665,1.624,-2.257],[.741,1.571,-2.257],.009,edge,4)
+  }else if(sail===2){
+   flag(k,.55,1.681,-2.297,.381,.066,0xffefd3)
+  }else if(sail===3)k.gem(.689,1.638,-2.253,.074,.091,.028,0x184665)
  }
  root.add(k.mesh(paint,false))
  root.visible=false
  return root
 }
 // Two small sleeves and leather gloves, attached to the eye camera.
-export function gloves(color){
+export function gloves(color,person){
  return [-1,1].map(d=>{
   const k=new Kit()
   k.line([0,-.126,.04],[0,.009,-.092],.047,color,8,.041)
   k.line([0,-.019,-.073],[0,.005,-.098],.044,brass,9)
-  k.line([0,.005,-.098],[0,.066,-.15],.045,hull,9,.039)
-  k.gem(-d*.034,.024,-.122,.023,.032,.021,oak)
-  for(let i=0;i<4;i++)k.line([d*(i-1.5)*.017,.053,-.132],[d*(i-1.5)*.017,.074,-.162],.011,oak,5)
+  k.line([0,-.045,-.044],[0,-.022,-.072],.045,person.hue,9)
+  k.gem(-d*.015,-.007,-.048,.019,.016,.019,edge)
+  k.line([0,.005,-.098],[0,.066,-.15],.045,person.name==='Морок'?0x378983:hull,9,.039)
+  k.gem(-d*.034,.024,-.122,.023,.032,.021,person.skin)
+  for(let i=0;i<4;i++)k.line([d*(i-1.5)*.017,.053,-.132],[d*(i-1.5)*.017,.074,-.162],.011,person.skin,5)
   return k.mesh(paint,false)
  })
 }

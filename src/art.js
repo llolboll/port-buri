@@ -1,3 +1,4 @@
+import {SAILS,sailId} from './crews.js'
 import * as T from 'three';
 export const PI=Math.PI, TAU=2*PI, S=Math.sin, C=Math.cos;
 export function randgen(seed){return ()=>{let t=seed+=0x6d2b79f5;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296}}
@@ -129,7 +130,9 @@ export function tower(k,x,y,z,sc=1){
   }
  })
 }
-export function ship(color,number=0,full=true){
+export function ship(color,number=0,full=true,pattern=0){
+ pattern=sailId(pattern)
+ const canvas=SAILS[pattern].hue
  const k=new Kit(),deep=0x22243b;
  const coords=[[-1.28,-.45],[-.65,-.53],[.5,-.51],[1.14,-.33],[1.73,0],[1.14,.33],[.5,.51],[-.65,.53],[-1.28,.45]];
  function hull(y,sc){return coords.map(([x,z])=>[x*sc,y+Math.pow(Math.abs(x)/1.8,3)*.165+Math.max(0,-x-1)*.4,z*sc])}
@@ -153,19 +156,46 @@ export function ship(color,number=0,full=true){
  k.gem(-.041,3.24,0,.079,.084,.079,edge);
  flag(k,-.04,3.21,0,-.896,.32,color);
  function cloth(x,y,w,h,tint,symbol){
-  const nu=full?10:6,nv=full?7:4;
+  const nu=full||pattern?10:6,nv=full||pattern?7:4;
   function pt(u,v,offset=0){
    const f=(u-.5)*w*(1-.18*v);
    return [x+.19*S(PI*v)+.225*S(PI*u)+f*.677+offset, y+h*v+.115*Math.pow(2*u-1,2),-f*.736+offset*.77]
   }
   for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){
    let a=i/nu,b=j/nv,c=(i+1)/nu,d=(j+1)/nv;
-   let hcol=i===0||i===nu-1||j===0?tint:(symbol?sail:tint);
+   let hcol=i===0||i===nu-1||j===0?tint:(symbol?canvas:tint)
+   if(pattern===2)hcol=(i>>1)%2?color:canvas
+   if(pattern===1&&!symbol&&i>0&&i<nu-1&&j>0)hcol=canvas
+   if(pattern===3)hcol=j===0||i===0||i===nu-1?(symbol?0x52e6dc:color):j===1?0x428daa:canvas
    k.quad(pt(a,b),pt(c,b),pt(c,d),pt(a,d),hcol,.79+.21*b,.85+.15*d)
   }
   k.line(pt(-.09,1,-.04),pt(1.09,1,-.04),.048,timber,7);
   k.line(pt(-.02,0,0),pt(1.02,0,0),.026,brass,5);
-  if(symbol){
+  if(symbol&&pattern===1){
+   const tile=(u,v,a,b,h,delta=.063)=>{
+    k.quad(pt(u,v,delta),pt(u+a,v,delta),pt(u+a,v+b,delta),pt(u,v+b,delta),h)
+   }
+   for(let d of [-1,1]){
+    for(let n=0;n<7;n++)tile(.468+d*(n-3)*.054,.552+(n-3)*.062,.062,.083,sail)
+    for(let n=0;n<2;n++)tile(.442+d*.188,.477+d*(n?-.206:.206),.089,.108,sail)
+   }
+   for(let j=0;j<12;j++){
+    const dot=a=>pt(.5+.152*S(a),.616+.234*C(a),.088)
+    k.tri(pt(.5,.616,.091),dot(j*TAU/12),dot((j+1)*TAU/12),sail)
+   }
+   tile(.424,.338,.155,.191,sail,.083)
+   for(let d of [-1,1])tile(.471+d*.061,.579,.055,.091,deep,.121)
+  }else if(symbol&&pattern===3){
+   const curve=(a,r)=>pt(.5+r*S(a)*.207,.543+r*C(a)*.307,.087)
+   for(let n=0;n<20;n++){
+    const a=TAU*n/20,b=TAU*(n+1)/20
+    k.quad(curve(a,.8),curve(b,.8),curve(b,1),curve(a,1),edge)
+   }
+   for(let j=0;j<8;j++){
+    let a=j*PI/4,b=a+PI/4
+    k.tri(pt(.5,.543,.1),curve(a,j%2?.21:.7),curve(b,j%2?.7:.21),0x6cfff5)
+   }
+  }else if(symbol&&pattern===0){
    for(let n=0;n<8;n++){
     let a=n*PI/4, b=a+PI/4, h=.263, w=.142;
     const dots=(u,r)=>pt(.5+S(u)*w*r,.56+C(u)*h*r,.033);
@@ -174,9 +204,9 @@ export function ship(color,number=0,full=true){
   }
  }
  cloth(.001,.855,1.99,1.055,color,true);cloth(.004,2.10,1.432,.646,color,false);
- k.tri([1.98,1.049,0],[.254,2.548,0],[.745,1.105,0],sail);
+ k.tri([1.98,1.049,0],[.254,2.548,0],[.745,1.105,0],canvas);
  k.tri([1.98,1.049,0],[.745,1.105,0],[.657,.856,0],color);
- k.tri([-1.27,1.24,0],[-.153,2.66,0],[-.452,1.135,0],color);
+ k.tri([-1.27,1.24,0],[-.153,2.66,0],[-.452,1.135,0],pattern?canvas:color);
  k.line([-1.22,.96,0],[-1.22,1.88,0],.042,timber);
  flag(k,-1.22,1.827,0,-.512,.314,sail);
  return k.mesh()

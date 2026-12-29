@@ -456,9 +456,9 @@ button[data-locked].primary:disabled .i{color:inherit}
 #netBox button:disabled{opacity:.54;filter:grayscale(1);cursor:not-allowed}
 #netBox #arcadeRoom{color:#93f5df;border-color:#4db8b5;background:#0d3d48}
 #netBox #arcadeRoom:disabled{color:#d2ddda}
-#netBox:has(#roomLink){width:min(535px,95vw)}
-#netBox:has(#roomLink) button{padding-inline:11px}
-@media(max-height:760px){#netBox:has(#roomLink){padding:20px 24px}#netBox:has(#roomLink) h2{margin:5px 0}}
+#netBox:where(:not(.dock)):has(#roomLink){width:min(535px,95vw)}
+#netBox:where(:not(.dock)):has(#roomLink) button{padding-inline:11px}
+@media(max-height:760px){#netBox:where(:not(.dock)):has(#roomLink){padding:20px 24px}#netBox:where(:not(.dock)):has(#roomLink) h2{margin:5px 0}}
 
 .chooseChart,.chooseChart>span,.treasure{display:flex;align-items:center;gap:.55rem}
 .chooseChart{justify-content:center;flex-wrap:wrap;margin:.1rem auto .5rem}

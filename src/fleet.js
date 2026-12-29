@@ -5,6 +5,8 @@ import {replayable,mark,confirmed,intent} from './receipts.js'
 import {decision} from './turn.js'
 
 const errors={
+ occupied:'Это место уже заняли. Выбери другое свободное место.',
+ update:'В комнате новая версия игры. Обнови страницу.',
  full:'Места уже заняты. Для возврата открой ссылку в том же браузере, где играл.',
  denied:'Не удалось подтвердить место. Проверь профиль браузера.',
  replaced:'Твоё место открыли в другой вкладке. Здесь игра остановлена.',
@@ -44,7 +46,7 @@ export function fleet(state,api,display){
  }
  function status(){
   const {s,challenge,busy}=state(),r=room
-  if(!r?.ready||!s)return null
+  if(!r?.ready||r.lobby||!s)return null
   const actor=r.offer?.other??decision(s,r.leader)
   const member=r.roster[actor]
   const access=!busy&&online(r)&&!r.fast&&!r.pending&&!r.sending
@@ -61,6 +63,8 @@ export function fleet(state,api,display){
   }
   if(reply.serial<=r.serial)return
   const first=!r.ready,transfer=!first&&r.epoch!==reply.epoch
+  const wasWaiting=!!r.lobby,launch=wasWaiting&&!reply.lobby
+  const outfitChanged=!!reply.lobby&&JSON.stringify(reply.lobby)!==JSON.stringify(r.lobby)
   // A heartbeat may have left just before a more recent receipt arrived.
   if(r.relayed&&reply.rev<r.rev&&sentRev<r.rev&&!transfer){r.again=true;return}
   const reconcile=r.relayed&&reply.board&&reply.rev===r.rev&&!confirmed(reply.board,state().s)
@@ -74,13 +78,19 @@ export function fleet(state,api,display){
   const wasHosting=r.hosting
   const oldRev=r.rev
   Object.assign(r,{roster:reply.roster,leader:reply.leader,seat:reply.seat,rev:reply.rev,
-   serial:reply.serial,epoch:reply.epoch,hosting:reply.seat===reply.leader,ack:now(),ready:true,uncertain:false})
+   lobby:reply.lobby||null,serial:reply.serial,epoch:reply.epoch,hosting:reply.seat===reply.leader,ack:now(),ready:true,uncertain:false})
   if(first){
    clearTimeout(r.startup)
    r.permanent=remember(r)
    history.replaceState(null,'',location.pathname+location.search+'#join='+r.code)
   }
-  if(change||transfer||op==='read'||reply.rejected){
+  if(r.lobby){
+   if(first||transfer||rosterChanged||outfitChanged)display('lobby')
+   if(first||['ready','dress','release'].includes(op))send('lobby')
+   return
+  }
+  if(launch)display('launch')
+  if(change||transfer||launch||op==='read'||reply.rejected){
    held.clear();r.sending=false;r.pending=false;r.intent=''
    if(board){
     let trial=reply.trial
@@ -113,13 +123,14 @@ export function fleet(state,api,display){
    const actor=decision(state().s,r.leader)
    if((!state().dialog||['project','vote','report'].includes(state().dialog))&&!r.offer&&(prev[actor]!==r.roster[actor]||wasHosting!==r.hosting))api.play()
   }
-  if(first)display('ready')
+  if(first||launch)display('ready')
   if(first||transfer||rosterChanged)display('members')
   if(op==='write'&&!reply.rejected&&!transfer&&board&&!board.offer&&replayable(board.s,board.cmd)&&r.hosting){
    send('played',{cmd:board.cmd,stamp:mark(board.s),time:board.s.time})
   }
-  if(first||transfer||op==='write')signal(r)
-  if(!first&&(transfer||rosterChanged)){
+  if(first||launch||transfer||op==='write')signal(r)
+  if(launch)send('lobby')
+  if(!first&&!launch&&(transfer||rosterChanged)){
    const s=state().s
    let msg=transfer?(r.hosting?'Ты теперь ведущий':'Ведущий — '+s.p[r.leader]?.name):''
    for(let i=0;i<3;i++){
@@ -168,18 +179,20 @@ export function fleet(state,api,display){
    if(r.again){r.again=false;setTimeout(()=>pull(r),150)}
   })
  }
- async function start(code,keyOverride){
+ async function start(code,keyOverride,options={}){
+  const {board,look,prefer}=options
   if(room)return
   const create=!code
-  const s=state().s
+  const s=board||state().s
+  if(create&&!s)return display('error','Сначала выбери режим комнаты.')
   if(create&&(s.p[0].bot||s.p.slice(1).every(p=>p.bot)))return display('error','Выбери первого и хотя бы ещё одного капитана людьми.')
-  const r=room={code,creating:create,tab:crypto.randomUUID(),key:keyOverride||remembered(code)?.key||crypto.randomUUID(),
+  const r=room={code,creating:create,fromMenu:state().mode==='home',tab:crypto.randomUUID(),key:keyOverride||remembered(code)?.key||crypto.randomUUID(),
    rev:-1,epoch:-1,serial:-1,seat:null,leader:-1,hosting:false,ready:false,connected:false,
    roster:[],queue:Promise.resolve(),ack:0,waiting:0,repair:true}
   clearRace(r)
   display('starting')
   try{
-   const first=await voyage(r,create?'create':'enter',create?{board:{s}}:{})
+   const first=await voyage(r,create?'create':'enter',create?{board:{s},waiting:!!board,look}:{look,prefer})
    if(first.error){
     if(first.error==='missing')forget(code)
     return fail(r,errors[first.error]||'Не удалось открыть комнату.')
@@ -196,7 +209,10 @@ export function fleet(state,api,display){
     if(room!==r)return
     r.connected=status==='SUBSCRIBED'
     if(!r.connected){r.uncertain=true;api.refresh();return}
-    pull(r,true)
+    if(!r.ready&&(first.lobby||first.board)){
+     apply(r,first,create?'create':'enter',{},-1)
+     if(room===r)pull(r)
+    }else pull(r,true)
    })
    r.beat=setInterval(()=>{
     if(room!==r)return
@@ -246,6 +262,11 @@ export function fleet(state,api,display){
  function receive(r,m){
   if(m.to&&m.to!==r.tab)return
   const seat=r.roster.indexOf(m.from)
+  if(m.kind==='lobby'){if(r.lobby)pull(r);return}
+  if(r.lobby){
+   if(m.kind==='leaving'||m.kind==='closed'||m.kind==='ping'&&m.rev>r.rev)pull(r)
+   return
+  }
   if(m.kind==='played'&&seat===r.leader&&seat>=0&&!r.hosting&&r.epoch===m.epoch&&r.rev+1===m.rev&&online(r)){
    const {challenge,s}=state()
    if(challenge||r.offer||!replayable(s,m.cmd)||!Number.isInteger(m.time))return pull(r)
@@ -364,6 +385,22 @@ export function fleet(state,api,display){
   if(!r.hosting){const next=api.validate(cmd);api.hint(cmd,next);submit('move',{cmd});return true}
   return false
  }
+ async function prepare(op,data={}){
+  const r=room
+  if(!r?.lobby||r.fitting||!online(r)||!['ready','dress','release','vacate'].includes(op))return false
+  r.fitting=true;api.refresh()
+  const ok=await exchange(r,op,data)
+  if(room!==r)return false
+  r.fitting=false
+  if(ok&&op==='vacate'&&r.lobby){
+   send('lobby')
+   forget(r.code);abandon(r,false);display('exit');api.quit()
+   return true
+  }
+  if(!ok)pull(r,true)
+  api.refresh()
+  return ok
+ }
  function exit(){
   const r=room
   if(!r)return
@@ -397,7 +434,9 @@ export function fleet(state,api,display){
  return {
   get room(){return room},get guest(){return room?.ready&&!room.hosting},
   get active(){return !!room?.ready},get seat(){return room?.seat??0},
-  start,exit,end,status,watch:t=>attach(room,t),tick,key,action,before,offer,answer,commit:saveBoard,
+  start,exit,end,status,prepare,
+  get available(){return online(room)&&!room.fitting},get waiting(){return !!room?.lobby},
+  watch:t=>attach(room,t),tick,key,action,before,offer,answer,commit:saveBoard,
   canAdvance(){return !room||room.hosting&&status()?.access&&!room.offer}
  }
 }

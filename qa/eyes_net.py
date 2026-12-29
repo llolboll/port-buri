@@ -60,7 +60,8 @@ with sync_playwright() as pw:
   assert g.evaluate('portQA.world.eyes.index===1')
   assert all(q.evaluate('!portQA.world.eyes.active') for q in (h,z))
   assert g.locator('.povName').is_disabled()
-  g.mouse.move(306,395);g.mouse.down();g.mouse.move(445,344,steps=4);g.mouse.up()
+  until(g,'portQA.world.eyes.input.locked||portQA.world.eyes.input.relative')
+  g.mouse.move(847,385,steps=4)
   assert abs(g.evaluate('portQA.world.eyes.look'))>.1
   assert status(h)['rev']==status(g)['rev']
   equal()
@@ -79,13 +80,19 @@ with sync_playwright() as pw:
    wait_all("portQA.trial?.time>.05")
    until(g,'portQA.world.eyes.active&&portQA.world.eyes.index===1')
    assert all(q.evaluate('!portQA.world.eyes.active') for q in (h,z))
-   g.mouse.move(258,350);g.mouse.down();g.mouse.move(475,363,steps=6);g.mouse.up()
+   g.mouse.click(410,367)
+   until(g,'portQA.world.eyes.input.locked||portQA.world.eyes.input.relative')
+   g.mouse.move(654,330,steps=6)
    assert abs(g.evaluate('portQA.world.eyes.look'))>.1
    aim=g.evaluate('portQA.world.eyes.input.aim()')
    if arena>=3:
     wait_all("document.querySelectorAll('.myCaptain').length===1")
-    for p,k in zip(pages,['d','w','a']):p.keyboard.down(k);p.keyboard.press('Space')
-    until(h,'Math.abs(portQA.trial.game.players[1].aim*180/Math.PI-('+str(aim)+'))<.01')
+    for p,k in zip(pages,['d','w','a']):
+     p.keyboard.down(k)
+     if p==g:p.mouse.down();p.wait_for_timeout(125);p.mouse.up()
+     else:p.keyboard.press('Space')
+    if arena in (3,4,7,8,9,10,12,14):until(h,'Math.abs(portQA.trial.game.players[1].aim*180/Math.PI-('+str(aim)+'))<.01')
+    else:until(h,'portQA.trial.game.players[1].cool>0')
     g.keyboard.press('v')
     until(g,'!portQA.world.eyes.active')
     g.keyboard.press('v')

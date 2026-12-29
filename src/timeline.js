@@ -107,6 +107,13 @@ export function advance(r,t,dt,send,save){
 function simulate(r,t,dt,send,save){
  if(!r.hosting||r.fast){catchUp(r,t,dt);return}
  assumeControl(r,t)
+ if(t.series&&t.phase==='intro'&&!document.querySelector('#quitLayer')){
+  // The host logs a single start event, so reconnects can replay it.
+  t.introRemaining=(t.introRemaining??6)-dt
+  const label=document.querySelector('.autoSeries')
+  if(label)label.textContent='Автостарт через '+Math.max(1,Math.ceil(t.introRemaining))+' с'
+  if(t.introRemaining<=0)t.action('start')
+ }
  r.elapsed+=dt
  while(r.elapsed>=1/30&&t.phase==='live'&&!t.paused&&t.timer){
   r.elapsed-=1/30;t.tick(1/30,true);r.clock++

@@ -13,7 +13,7 @@ with sync_playwright() as pw:
  p.goto((Path('build/PortBuri.html').resolve().as_uri())+'#still',wait_until='domcontentloaded')
  p.locator('[data-act=practice]').wait_for()
  def shot(name):
-  p.mouse.move(2,2)
+  if p.evaluate('portQA.world.eyes.active'):p.keyboard.press('r')
   p.evaluate("portQA.redraw()")
   p.wait_for_timeout(160)
   p.screenshot(animations="disabled",path='qa/'+name+'.png')
@@ -25,9 +25,10 @@ with sync_playwright() as pw:
   p.locator('.povToggle').click(timeout=6000)
   shot('deck29')
   assert p.evaluate("portQA.world.eyes.active&&portQA.world.eyes.cam.isPerspectiveCamera")
-  p.mouse.move(480,380);p.mouse.down();p.mouse.move(695,393,steps=6);p.mouse.up()
+  p.mouse.move(682,395,steps=6)
   assert abs(p.evaluate('portQA.world.eyes.look'))>.3
   p.keyboard.press('r')
+  p.keyboard.press('Escape')
   p.click('.povName',timeout=6500)
   shot('deck29b')
   assert p.evaluate('portQA.world.eyes.index===1')
@@ -51,7 +52,9 @@ with sync_playwright() as pw:
     portQA.redraw()
    }""",i)
    if not p.evaluate('portQA.world.eyes.active'):p.keyboard.press('v')
-   shot('eyes'+str(i))
+   shot('eyes'+str(i)+'-v30')
+   if i==14:
+    assert p.evaluate('()=>{const t=portQA.trial,g=t.game,m=g.players[0],q=g.course[m.gate];return Math.abs(portQA.world.eyes.angle-Math.atan2(q.x-m.x,m.z-q.z))<.001}')
    assert p.evaluate('portQA.world.eyes.active')
    if i>=3:
     p.keyboard.down('w')

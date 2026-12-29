@@ -8,7 +8,7 @@ import {randgen} from './art.js';
 
 export const skillLabels=['Лёгкие','Обычные','Сильные'];
 export const practiceSkill=d=>[0,1,1,2][d]??1;
-export const who=(names,bots)=>FLEETS.map((fallback,id)=>({id,name:names[id]?.trim()||fallback,bot:!!bots[id]}));
+export const who=(names,bots,looks=[])=>FLEETS.map((fallback,id)=>({id,...looks[id],name:names[id]?.trim()||fallback,bot:!!bots[id]}));
 export function company(crew,flags,ai){
  return panel('Экипажи', '<p>Здесь можно передать управление другу или боту. Монеты, владения и роль останутся у капитана.</p>'+
  crew.map((p,i)=>row('<span class="grow">'+player(p)+'</span>'+btn('swap:'+i,flags[i]?'Бот':'Игрок',flags[i]?'wheel':'users',flags[i]?'primary':'dark',!flags[i]&&flags.filter(Boolean).length===2),'between')).join('')+
@@ -45,7 +45,7 @@ export const cupLive=c=>c&&c.results.length<c.rounds.length;
 export function isCup(c){
  try{
   return Array.isArray(c.people)&&c.people.length===3&&c.people.every((p,i)=>p.id===i&&typeof p.name==='string'&&p.name.length<=20&&typeof p.bot==='boolean')&&
-   !c.people[0].bot&&[0,1,2,3].includes(c.level)&&Array.isArray(c.rounds)&&[3,5,8,RACES.length].includes(c.rounds.length)&&c.rounds.every(t=>Number.isInteger(t.type)&&RACES[t.type]&&Number.isInteger(t.seed)&&t.seed>0&&t.seed<=2147483646)&&
+   !c.people[0].bot&&[0,1,2,3].includes(c.level)&&Array.isArray(c.rounds)&&[3,5,8,13,RACES.length].includes(c.rounds.length)&&c.rounds.every(t=>Number.isInteger(t.type)&&RACES[t.type]&&Number.isInteger(t.seed)&&t.seed>0&&t.seed<=2147483646)&&
    Array.isArray(c.results)&&c.results.length<=c.rounds.length&&c.results.every(v=>Array.isArray(v)&&v.length===3&&v.every(z=>Number.isInteger(z)&&Math.abs(z)<20000))
  }catch{return false}
 }

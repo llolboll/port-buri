@@ -1,3 +1,4 @@
+import {ShowdownArt,showdownFloor} from './showdown-art.js'
 // Festival scenery. Static surfaces are batched into one mesh per arena.
 import * as T from 'three'
 import {Kit,paint,lit,PI,TAU,brass,timber,plank,wood} from './art.js'
@@ -159,6 +160,7 @@ function sportsFloor(k,s){
  }
 }
 export function floorArt(k,s){
+ if(showdownFloor(k,s))return
  if(roundDeck(s.mode))sportsFloor(k,s)
  else timberFloor(k,s)
 }
@@ -214,6 +216,10 @@ function powder(){
 export class FestivalArt{
  constructor(group,s,y){
   this.g=group;this.sim=s;this.y=y
+  if(['kraken','regatta','stars'].includes(s.mode)){
+   this.showdown=new ShowdownArt(group,s,y,ring)
+   return
+  }
   const mount=o=>{group.add(o);return o}
   if(s.mode==='cargo'){
    this.chests=s.boxes.map(c=>{
@@ -260,6 +266,7 @@ export class FestivalArt{
   }
  }
  update(forecast=null){
+  if(this.showdown)return this.showdown.update(forecast)
   const s=this.sim,t=s.elapsed,y=this.y
   if(this.chests)this.chests.forEach(({mesh,base},i)=>{
    const c=s.boxes[i],p=forecast?.j===c.holder?forecast:s.players[c.holder]

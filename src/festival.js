@@ -1,3 +1,4 @@
+import {showdowns} from './showdowns.js'
 // The same fixed-step simulation runs on the leader, spectators and replays.
 // Positions use the deck's X/Z plane. Each mode only consumes the seeded RNG.
 import {TAU,clamp} from './art.js'
@@ -15,9 +16,12 @@ export const festival={
  fuse:[8.5,5.48,.444,5.69,1.54,48],
  ball:[6.47,6.47,.485,5.7,.76,54],
  beam:[7.0,7.0,.41,5.3,.77,46],
- forts:[8.62,5.65,.477,5.17,1.46,48]
+ forts:[8.62,5.65,.477,5.17,1.46,48],
+ kraken:[7.26,7.26,.396,5.34,.754,49],
+ regatta:[12.32,7.36,.593,6.34,1.71,58],
+ stars:[8.52,5.54,.389,5.35,2.77,46]
 }
-export const roundDeck=m=>m==='ball'||m==='beam'
+export const roundDeck=m=>m==='ball'||m==='beam'||m==='kraken'
 function angle(g,i){return -Math.PI/2+((i+g.spawnShift)%g.players.length)*TAU/g.players.length}
 function home(g,i){
  const a=angle(g,i)
@@ -39,6 +43,7 @@ function placeCoin(g){
  return circle(g.random()*TAU,4.2)
 }
 export function prepare(g){
+ if(showdowns[g.mode])return showdowns[g.mode].init(g)
  const m=g.mode
  if(m==='cargo'){
   g.ports=g.players.map(p=>home(g,p.j))
@@ -214,8 +219,9 @@ function fortsStep(g,dt){
  }
 }
 const run={cargo:cargoStep,fuse:fuseStep,ball:ballStep,beam:beamStep,forts:fortsStep}
-export function festivalStep(g,dt){run[g.mode](g,dt)}
+export function festivalStep(g,dt){(showdowns[g.mode]?.run||run[g.mode])(g,dt)}
 export function statusLine(g){
+ if(showdowns[g.mode])return showdowns[g.mode].rule(g)
  switch(g.mode){
  case 'cargo':return 'Груз в свой круг · +3 / +5'
  case 'ball':return g.ball.wait>.12?'Мяч в центре!':'Гол +3 · пропустил −1'
@@ -226,6 +232,7 @@ export function statusLine(g){
  }
 }
 export function ledger(g,p){
+ if(showdowns[g.mode])return showdowns[g.mode].score(p)
  switch(g.mode){
  case 'cargo':return p.carry<0?'За грузом':'В порт +'+g.boxes[p.carry].value
  case 'fuse':return g.fuse.carrier===p.j?'Горит!':'Очки'
@@ -242,7 +249,8 @@ export function navigate(g,p){
  const other=g.players.filter(q=>q!==p)
  const enemy=nearest(p,other)
  let goal={x:0,z:0},tap=false
- switch(g.mode){
+ if(showdowns[g.mode])({goal,tap}=showdowns[g.mode].bot(g,p,r,easy,hard))
+ else switch(g.mode){
  case 'cargo':{
   const open=g.boxes.filter(c=>c.holder<0&&!c.wait)
   const thief=nearest(p,other.filter(q=>q.carry>=0&&!q.guard))

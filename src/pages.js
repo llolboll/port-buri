@@ -172,10 +172,10 @@ export function practicePage(level,bots=[],cup=null){
  return panel('Испытания',
   row(tab(3,'Три игрока')+tab(2,'Двое + бот')+tab(1,'Я и два бота')+btn('keys:1','Проверить клавиши','toggle','dark'),'wrap')+
   row(['Лёгкое','Сложное','Мастер','Легенда'].map((label,i)=>btn('difficulty:'+i,label,'',(i===level?'primary':'dark')+' grow')).join(''),'wrap')+
-  '<div class="cupchoice">'+row(ic('trophy',25)+'<div class="grow"><h3>Кубок архипелага</h3><small>Серия арен с общим счётом</small></div>'+[3,5,8,13].map(n=>btn('cup:'+n,n+(n===3?' арены':' арен'),'','dark')).join(''),'wrap')+
+  '<div class="cupchoice">'+row(ic('trophy',25)+'<div class="grow"><h3>Кубок архипелага</h3><small>Серия арен с общим счётом</small></div>'+[3,5,8,RACES.length].map(n=>btn('cup:'+n,n+(n===3?' арены':' арен'),'','dark')).join(''),'wrap')+
   (cup?btn('standings',cup.results.length<cup.rounds.length?'Продолжить кубок · '+cup.results.length+' / '+cup.rounds.length:'Итоги кубка','flag','link full'):'')+'</div>'+
-  '<h3>Новинки · все играют одновременно</h3>'+frame([8,9,10,11,12].map(race).join(''),'grid5 festivalChoices')+
-  '<h3>Общие арены</h3>'+frame([3,4,5,6,7,0,1,2].map(race).join(''),'grid4')+
+  '<h3>Новинки · все играют одновременно</h3>'+frame([13,14,15].map(race).join(''),'grid3 festivalChoices newSeas')+
+  '<h3>Общие арены</h3>'+frame([8,9,10,11,12].map(race).join(''),'grid5 festivalChoices')+frame([3,4,5,6,7,0,1,2].map(race).join(''),'grid4')+
   '<h3>Один за штурвалом</h3>'+frame(SOLO.map((test,i)=>btn('playTrial:0:'+i,test.name,test.icon,'dark practice')).join(''),'grid3')+
   '<small>Тренировки и кубок не влияют на партию. Сложность определяет и силу ботов.</small>','wide practicepanel',helpLink(4,'Об испытаниях')+btn('close','В меню','back','dark'),'swords')
 }

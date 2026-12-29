@@ -1,3 +1,4 @@
+import {face} from './crews.js'
 import {RELICS,findAt,isGrand,shrine} from './relics.js';
 import {ic,emblem} from './icons.js';
 import {BOARD,COLORS,JOBS,LAWS,EVENTS,GUILDS,CHAPTERS,MODES,WEATHERS,STOPS,SOLO,RACES,TECH,FLEETS,CHARTERS} from './data.js';
@@ -31,7 +32,7 @@ export function titleScreen(has,s,settings){
   row(btn('saves','Сохранения','save','link')+btn('settings','Настройки','toggle','link'),'center')+'</div></div>'+
   row(ib('sound',settings.sound?'volume':'mute','Звук')+ib('fs','fullscreen','На весь экран'),'tr')+
   row(ic('users',17)+'<span>1–3 игрока за одним экраном или по сети</span>','bl')+
-  '<span class="version">2.9</span></div>'
+  '<span class="version">3.0</span></div>'
 }
 export function setup(pref){
  const mode=MODES[pref.mode];
@@ -39,7 +40,7 @@ export function setup(pref){
   row(ib('home','back','В главное меню')+'<div class="grow"><h2>Соберите экипажи</h2><p>Выбери роли и состав команды.</p></div>'+(pref.bots.some(Boolean)?btn('botSkill','Боты · '+['Лёгкие','Обычные','Сильные'][pref.aiLevel],'wheel','dark'):'')+(!pref.bots[0]&&pref.bots[1]&&pref.bots[2]?btn('allHuman','Без ботов','users','dark'):btn('solo','Я и два бота','users','dark'))+ib('keys:0','toggle','Проверить клавиши')+ib('rules:0','book','Правила'),'setuphead')+
   '<div class="grid3 options">'+pref.names.map((name,i)=>{
     const role=pref.jobs[i],job=JOBS[role];
-    return '<div class="captainchoice" style="--pc:'+COLORS[i]+'"><div class="medal">'+ic(job.icon,33)+'</div>'+btn('bot:'+i,pref.bots[i]?'Бот':'Игрок',pref.bots[i]?'wheel':'users',pref.bots[i]?'primary botpick':'dark botpick')+'<label>Капитан '+(i+1)+'<input autocomplete="off" maxlength="20" class="username" data-name="'+i+'" placeholder="'+FLEETS[i]+'" value="'+esc(name)+'"></label>'+
+    return '<div class="captainchoice" style="--pc:'+COLORS[i]+'"><button class="dressLocal" data-act="wardrobe:'+i+'" title="Выбрать пирата и паруса">'+face(pref.looks[i])+'<span>Облик</span></button>'+btn('bot:'+i,pref.bots[i]?'Бот':'Игрок',pref.bots[i]?'wheel':'users',pref.bots[i]?'primary botpick':'dark botpick')+'<label>Капитан '+(i+1)+'<input autocomplete="off" maxlength="20" class="username" data-name="'+i+'" placeholder="'+FLEETS[i]+'" value="'+esc(name)+'"></label>'+
      row(ib('job:'+i+':-1','left','Предыдущая роль','quiet')+'<b>'+job.name+'</b>'+ib('job:'+i+':1','right','Следующая роль','quiet'),'between job')+'<p>'+job.desc+'</p></div>'
   }).join('')+'</div><div class="grid3 modes">'+MODES.map((m,i)=>btn('mode:'+i,'<b>'+m.title+'</b><small>'+m.rounds+' раундов · '+m.time+' · '+m.level+'</small>',i===pref.mode?'check':'','mode '+(i===pref.mode?'sel':''))).join('')+'</div>'+
   '<div class="chooseChart"><span>'+ic('compass',19)+' Архипелаг</span>'+[28,36,60].map((n,i)=>btn('chartSize:'+n,['Малый · 28','Классика · 36','Дальние моря · 60'][i],pref.chartSize===n?'check':'',pref.chartSize===n?'primary':'dark')).join('')+'</div>'+
@@ -58,7 +59,7 @@ export function captainList(s){
  const acting=s.phase==='auction'?s.auction.at:s.phase==='vote'?s.vote.ids[s.vote.votes.length]:s.phase==='project'&&!s.fund.done?s.fund.ids[s.fund.bids.length]:s.active;
  return '<div class="scorestrip">'+
   s.p.map(p=>'<button data-act="profile:'+p.id+'" title="'+esc(p.name)+' · '+JOBS[p.job].name+' · открыть профиль" style="--pc:'+COLORS[p.id]+'" class="crewcell '+(acting===p.id?'acting':'')+'">'+
-   '<strong>'+(p.id+1)+'</strong><div class="whohead">'+row('<b>'+esc(p.name)+(p.bot?' · Бот':'')+'</b>'+star(E.score(s,p).total),'scores')+
+   '<strong class="portraitNumber">'+face(p)+'<b>'+(p.id+1)+'</b></strong><div class="whohead">'+row('<b>'+esc(p.name)+(p.bot?' · Бот':'')+'</b>'+star(E.score(s,p).total),'scores')+
    row(gold(p.cash)+box(p.cargo)+wind(p.wind)+(p.debt>0?'<span class="debt">−'+p.debt+'</span>':''),'resources')+'</div></button>').join('')+'</div>'
 }
 const steps=['Бросок','Курс','В порту','Приказы'];

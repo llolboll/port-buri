@@ -56,7 +56,7 @@ export class Radar{
   const c=this.c,g=t.game,f=Math.min(81/g.w,57/g.h)
   const point=(p,r,col)=>spot(c,p.x*f,p.z*f,r,col)
   c.strokeStyle='#84cbd3a6';c.fillStyle='#638d9d35'
-  if(['push','beam','ball'].includes(g.mode)){
+  if(['push','beam','ball','kraken'].includes(g.mode)){
    spot(c,0,0,g.disc*f,'#638d9d39')
    spot(c,0,0,g.disc*f,'#d7e9fdb9',true)
   }else{
@@ -71,6 +71,10 @@ export class Radar{
   for(const p of g.reefs)point(p,(p.r||.68)*f,'#9b9883')
   for(const p of g.bullets)point(p,1.8,'#ffde57')
   for(const p of g.ports||[])point(p,7,'#c7e9ea6a')
+  if(g.course)g.course.forEach((v,j)=>point(v,j===g.players[index].gate?5.8:2.46,j===g.players[index].gate?'#ffde69':'#b0e4eb'))
+  if(g.waves)for(const v of g.waves)spot(c,v.x*f,v.z*f,(v.age<0?1.26:v.radius)*f,v.age<0?'#ff5e58':'#ffc857',v.age>=0)
+  if(g.pearls)for(const v of g.pearls)if(!v.wait)point(v,2.4,'#86fff3')
+  if(g.drops)for(const v of g.drops)point(v,2.3,v.kind==='bomb'?'#ff6858':v.kind==='gold'?'#ffe777':'#68daff')
   if(g.ball)point(g.ball,3.7,'white')
   if(g.bonus)point(g.bonus,3.8,'#ffe45a')
   const main=g.players[index]

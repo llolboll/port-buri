@@ -1,3 +1,4 @@
+import {readProfile,outfit,keepProfile,PIRATES} from './crews.js'
 import {Lookout} from './lookout.js';
 import {navigation,initialPin} from './nautical.js';
 import {allowed} from './turn.js';
@@ -35,8 +36,13 @@ if(!Array.isArray(practiceBots)||practiceBots.length!==3||practiceBots[0]||pract
 let lesson=null,s=slot(0),mode='home',activeDialog='',previewOnly=false,busy=false,challenge=null,toastID,deal=null,prepared=null,level=1;
 let pref={names:[...FLEETS],jobs:[0,2,3],bots:[false,false,false],aiLevel:1,mode:0,chartSize:60,calm:false};
 if(s)pref={names:s.p.map(p=>p.name),jobs:s.p.map(p=>p.job),bots:s.p.map(p=>!!p.bot),aiLevel:s.aiLevel??1,mode:s.mode,calm:s.calm};
+const looks=read('looks')
+pref.looks=[0,1,2].map(i=>{
+ const v=i===0?readProfile():looks?.[i]
+ return outfit(v?.skin,v?.sail,i)
+})
 const seed=()=>crypto.getRandomValues(new Uint32Array(1))[0]||38285;
-const defaults={quality:1,fps:30,sound:true,music:true,volume:55,motion:1,botPace:1};
+const defaults={mouseSpeed:1,quality:1,fps:30,sound:true,music:true,volume:55,motion:1,botPace:1};
 const options={...defaults,...read('options')};
 for(const [k,v] of Object.entries(defaults))if(typeof options[k]!==typeof v)options[k]=v;
 options.volume=E.clamp(options.volume,0,100);if(![30,60].includes(options.fps))options.fps=30;
@@ -47,12 +53,13 @@ function notice(message,duration=3040){
  clearTimeout(toastID);pop.innerHTML='<div class="toast" role="status">'+esc(message)+'</div>';toastID=setTimeout(()=>pop.innerHTML='',duration)
 }
 let net;
-function store(){if(net?.active&&net.seat!==0)return;if(!lesson&&s){save('slot0',s);saveElapsed=0}}
+function store(){if(net?.active&&(net.seat!==0||net.room.fromMenu))return;if(!lesson&&s){save('slot0',s);saveElapsed=0}}
 function fail(message){
  document.body.insertAdjacentHTML('beforeend','<section class="lost"><h2>Порт Бурь</h2><p>'+esc(message)+'</p>'+btn('reload','Перезапустить','refresh','primary big')+'</section>');
  document.querySelectorAll('.lost button').forEach(b=>b.onclick=()=>location.reload())
 }
 function quality(){
+ if(world.eyes)world.eyes.input.speed=[.6,1,1.5].includes(options.mouseSpeed)?options.mouseSpeed:1
  world.hq=options.quality;world.renderer.shadowMap.enabled=options.quality!==0;world.renderer.shadowMap.needsUpdate=true;
  world.updateSize();world.position();world.measure();world.dirty=true;drawOnce()
 }
@@ -210,7 +217,7 @@ function beginTest(test,training){
  if(challenge)return;
  clear();mixer.sync(false);
  const isCup=test.cause==='league';
- const people=isCup?cup.people:training?Party.who(pref.names,test.ids.length>1?practiceBots:[]):s.p;
+ const people=isCup?cup.people:training?Party.who(pref.names,test.ids.length>1?practiceBots:[],pref.looks):s.p;
  if(training)test.aiLevel=Party.practiceSkill(test.level);
  challenge=new Challenge(world,test,people,value=>{
    challenge=null;clear();
@@ -380,6 +387,14 @@ function command(str){
   return
  }
  if(a==='new')return menu('setup');
+ if(a==='wardrobe'&&mode==='setup'&&pref.looks[i]){
+  const old=pref.looks[i]
+  return net.custom({...old,nick:pref.names[i]===FLEETS[i]||pref.names[i]===PIRATES[old.skin].name?'':pref.names[i]},i,v=>{
+   pref.looks[i]=outfit(v.skin,v.sail,i);pref.names[i]=v.nick||PIRATES[v.skin].name
+   save('looks',pref.looks);if(i===0)keepProfile(v)
+   menu('setup')
+  })
+ }
  if(a==='bot'){pref.bots[i]=!pref.bots[i];if(pref.bots.every(Boolean))pref.bots[i]=false;return menu('setup')}
  if(a==='allHuman'){pref.bots=[false,false,false];return menu('setup')}
  if(a==='solo'){pref.bots=[false,true,true];return menu('setup')}
@@ -396,7 +411,7 @@ function command(str){
  if(a==='cup'&&Party.cupLive(cup))return confirmText('Начать новый кубок?','Счёт незавершённого кубка сбросится. Основная партия сохранится.','freshCup:'+i,'Создать','practice',true);
  if(a==='cup'||a==='freshCup'||a==='rematch'){
   const again=a==='rematch';
-  cup=Party.newCup(again?cup.rounds.length:i,again?cup.people:Party.who(pref.names,practiceBots),again?cup.level:level,seed());save('cup',cup);return show('standings')
+  cup=Party.newCup(again?cup.rounds.length:i,again?cup.people:Party.who(pref.names,practiceBots,pref.looks),again?cup.level:level,seed());save('cup',cup);return show('standings')
  }
  if(a==='nextCup'&&Party.cupLive(cup)){
   let n=cup.results.length;
@@ -570,6 +585,13 @@ import {network} from './network.js';
 export function run(){
  net=network(()=>({mode,lesson,s,busy,challenge,preview:previewOnly,dialog:activeDialog}),dispatch,{
   valid:E.validateSave,move,play,notice,hint,quit:leaveNetwork,validate:cmd=>E.act(s,cmd),
+  myLook(look){pref.looks[0]=outfit(look.skin,look.sail);save('looks',pref.looks)},
+  makeBoard(cfg,look){
+   const options={bots:[false,false,cfg.two],aiLevel:cfg.ai,chartSize:cfg.size}
+   let board=E.createGame([...FLEETS],[0,2,3],cfg.mode,seed(),options)
+   if(cfg.arena<0)return board
+   return E.arenaSeries(board,cfg.arena,cfg.series,seed())
+  },
   friendly:index=>{
    const d=net.status()
    if(!d?.host||!d.access||d.r.offer||s.phase!=='ready'||busy||challenge||activeDialog||previewOnly)return false

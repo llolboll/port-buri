@@ -99,7 +99,7 @@ function begin(s){
 export function createGame(names,jobs,mode=0,seed=Date.now(),options={}){
  expect(int(mode,0,2)&&jobs.length===3&&names.length===3&&new Set(jobs).size===3&&jobs.every(x=>int(x,0,JOBS.length-1)));
  const s={v:1,rules:2,aiLevel:options.tutorial?0:int(options.aiLevel,0,2)?options.aiLevel:1,tutorial:!!options.tutorial,festival:!options.calm,cups:[],projects:[],campaign:mode===0&&!options.tutorial,mode,round:1,seed:seed>>>0||1,initialSeed:seed>>>0||1,serial:0,time:0,turn:1,active:0,law:-1,weather:0,price:24,
-   log:[],botLog:[],trace:[],decks:{},calm:!!options.calm,p:names.map((name,id)=>({id,bot:!!options.bots?.[id],name:String(name).trim().slice(0,20)||FLEETS[id],job:jobs[id],
+   log:[],botLog:[],trace:[],decks:{},calm:!!options.calm,p:names.map((name,id)=>({id,skin:int(options.looks?.[id]?.skin,0,5)?options.looks[id].skin:[0,1,4][id],sail:int(options.looks?.[id]?.sail,0,3)?options.looks[id].sail:0,bot:!!options.bots?.[id],name:String(name).trim().slice(0,20)||FLEETS[id],job:jobs[id],
     cash:mode===2?380:325,wind:2,cargo:3,debt:0,vp:0,pos:0,tech:[0,0,0,0],raided:false,sailed:0,delivered:0,stat:{laps:0,bids:0,builds:0,orders:0,wins:0,losses:0,rent:0,duels:0}})),
    tiles:BOARD.slice(0,!options.tutorial&&[28,36,60].includes(options.chartSize)?options.chartSize:MODES[mode].stops).map(()=>({owner:-1,level:0,branch:0,safe:0})),orders:[],goals:[]};
  if(isGrand(s))scatter(s);
@@ -211,10 +211,32 @@ function stepBid(s){
  let winner=s.p[a.top];pay(winner,a.price);assign(s,a.i,a.top);winner.stat.bids++;
  return afterLand(s,winner.name+' выигрывает аукцион · «'+BOARD[a.i].name+'» за '+a.price+' монет.')
 }
+// A room playlist is stored in the save. Changing host never redraws a round.
+export function arenaSeries(board,index,total,seed){
+ expect([1,3,5,8,16].includes(total)&&int(index,0,RACES.length-1))
+ const state={seed}
+ const take=()=>1+rnd(state,2147483645)
+ const s=act(board,{type:'friendly',index,seed:take()})
+ const candidates=RACES.map((_,i)=>i).filter(i=>i!==index&&(i>=3||total===16))
+ const rounds=[{type:index,seed:s.test.seed}]
+ while(rounds.length<total){
+  const [type]=candidates.splice(rnd(state,candidates.length),1)
+  rounds.push({type,seed:take()})
+ }
+ s.series={total,rounds,results:[]}
+ return s
+}
 function testDone(s,x){
  const p=cur(s),{ids,cause,type}=s.test;
  if(cause==='friendly'){
   expect(Array.isArray(x.scores)&&x.scores.length===3&&x.scores.every(n=>int(n,-1000,100000)))
+  if(s.series){
+   const series=s.series
+   series.results.push(x.scores.slice())
+   const next=series.rounds[series.results.length]
+   if(next&&!x.abandon){s.test={...s.test,...next};return}
+   delete s.series
+  }
   s.phase='ready';s.test=null
   return
  }
@@ -345,7 +367,7 @@ function nextContest(s){
  if(!s.decks.cup?.length){
   const bag=Array.from({length:RACES.length},(_,i)=>i);
   for(let i=bag.length-1;i>0;i--){let j=rnd(s,i+1);[bag[i],bag[j]]=[bag[j],bag[i]]}
-  const index=bag.findIndex(v=>v>=(s.cups?.length?3:8)&&v!==s.lastRace);
+  const index=bag.findIndex(v=>v>=(s.cups?.length?3:13)&&v!==s.lastRace);
   if(index>=0)[bag[bag.length-1],bag[index]]=[bag[index],bag[bag.length-1]];
   s.decks.cup=bag
  }
@@ -493,6 +515,14 @@ export function validateSave(s){
   expect(int(s.weather,0,WEATHERS.length-1)&&int(s.law,-1,LAWS.length-1)&&int(s.price,13,39)&&int(s.seed,1,4294967295)&&int(s.serial,0,5000));
   expect(['ready','course','land','auction','manage','race','trial','vote','chapter','project','over'].includes(s.phase));
   expect(Array.isArray(s.p)&&s.p.length===3&&s.p.every((p,i)=>p.id===i&&typeof p.name==='string'&&p.name.length<=20&&int(p.pos,0,s.tiles.length-1)&&int(p.job,0,5)&&p.tech.length===4&&p.tech.every(n=>int(n,0,2))&&sum(p.tech)<=5&&int(p.cargo,0,capacity(p))&&int(p.wind,0,maxWind(p))&&[p.cash,p.debt,p.vp,p.sailed,...['laps','bids','builds','orders','wins','losses','rent','duels'].map(k=>p.stat[k])].every(k=>int(k,0,1e7))));
+  expect(s.p.every(p=>(p.skin===undefined||int(p.skin,0,5))&&(p.sail===undefined||int(p.sail,0,3))))
+  if(s.series!==undefined){
+   const {total,rounds,results}=s.series
+   expect(s.phase==='race'&&s.test.cause==='friendly'&&[1,3,5,8,16].includes(total))
+   expect(Array.isArray(rounds)&&rounds.length===total&&new Set(rounds.map(t=>t.type)).size===total&&rounds.every(t=>int(t.type,0,RACES.length-1)&&int(t.seed,1,2147483645)))
+   expect(Array.isArray(results)&&results.length<total&&results.every(v=>Array.isArray(v)&&v.length===3&&v.every(n=>int(n,-1000,100000))))
+   expect(s.test.seed===rounds[results.length].seed&&s.test.type===rounds[results.length].type)
+  }
   expect(s.p.some(p=>!p.bot)&&s.p.every(p=>optionalFlag(p.bot)&&optionalFlag(p.raided)&&(p.delivered===undefined||int(p.delivered,0,200))));
   expect(Array.isArray(s.tiles)&&[28,36,60].includes(s.tiles.length)&&validItems(s)&&s.tiles.every((b,i)=>int(b.owner,-1,2)&&int(b.level,0,4)&&int(b.branch,0,2)&&int(b.safe,0,999)&&((b.owner===-1&&b.level===0)||(BOARD[i].g>=0&&b.level>0&&b.owner>=0))));
   expect(Array.isArray(s.orders)&&s.orders.length===4&&s.orders.every(o=>int(o.qty,1,10)&&int(o.g,-1,districts(s).length-1)&&int(o.id,1,5000)&&int(o.cash,0,500)&&int(o.vp,0,30)&&int(o.due,0,100)));

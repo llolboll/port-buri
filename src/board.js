@@ -193,6 +193,13 @@ export class Table extends World{
  }
  sync(s,moving=null){
   this.setMode('board');this.layout(s.tiles.length);
+  for(const p of s.p){
+   const vessel=this.ships[p.id],design=p.sail??0
+   if((vessel.design??0)===design)continue
+   const old=vessel.boat.geometry
+   vessel.boat.geometry=ship(paintShips[p.id],p.id,false,design).geometry
+   old.dispose();vessel.design=design;this.renderer.shadowMap.needsUpdate=true
+  }
   const moved=!this.state||this.state?.active!==s.active||this.state?.phase!==s.phase||!!moving||s.phase==='course';
   this.state=s;this.moving=moving;
   if(moved&&this.follow){this.pan.set(0,0,0);this.zoom=1;this.focusOnly=false;this.watchIsland=null;this.inspectIsland=null}

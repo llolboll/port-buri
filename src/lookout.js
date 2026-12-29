@@ -1,3 +1,4 @@
+import {PIRATES,skinId,sailId} from './crews.js'
 import * as T from 'three'
 import {PI,TAU,S,C,clamp} from './art.js'
 import {BOARD,COLORS} from './data.js'
@@ -24,14 +25,17 @@ export class Lookout{
   const hud=this.hud=document.createElement('div')
   hud.id='lookout';hud.hidden=true
   hud.innerHTML='<div class="povTools"><button type="button" class="povToggle" aria-label="Вид от первого лица" aria-keyshortcuts="V" aria-pressed="false">'+ic('eye',18)+'<span>От первого лица</span><kbd>V</kbd></button>'+
-   '<button type="button" class="povName" title="Переключить капитана">'+ic('ship',16)+'<span></span>'+ic('refresh',14)+'</button></div>'+
-   '<div class="povExtras"><div class="povBearing"><i></i><b></b><small></small></div><canvas class="povRadar" aria-label="Радар"></canvas>'+
-   '<span class="povHint">Зажми мышь и осмотрись · R по центру</span><div class="povAim"></div></div>'
+   '<button type="button" class="povName" title="Переключить капитана">'+ic('ship',16)+'<span></span>'+ic('refresh',14)+'</button><button type="button" class="povMouse">Мышь</button></div>'+
+   '<div class="povExtras"><div class="povBearing"><i></i><b></b><small></small><span class="gateNeedle" hidden aria-label="Направление к воротам">'+ic('arrow',18)+'</span></div><canvas class="povRadar" aria-label="Радар"></canvas>'+
+   '<span class="povHint">Свободный обзор мышью · Esc — курсор</span><div class="povAim"></div></div>'
   document.body.append(hud)
   const element=s=>hud.querySelector(s)
   this.button=element('.povToggle');this.label=element('.povToggle span')
   this.caption=element('.povName');this.name=element('.povName span')
   this.bearing=element('.povBearing b');this.island=element('.povBearing small')
+  this.needle=element('.gateNeedle');this.hint=element('.povHint')
+  this.mouse=element('.povMouse')
+  this.mouse.onclick=()=>{this.mouse.blur();if(this.input.locked||this.input.relative)this.input.unlock();else this.input.grab()}
   this.radar=new Radar(element('canvas'))
   this.button.addEventListener('click',()=>{this.toggle();this.button.blur()})
   this.caption.addEventListener('click',()=>{this.cycle();this.caption.blur()})
@@ -40,13 +44,19 @@ export class Lookout{
   this.w.dirty=true;this.redraw()
  }
  modelsFor(i,type){
-  const key=i+type
+  const key=i+type,person=this.trial?.captains[this.index]||this.w.state?.p[i]
+  const outfit=type==='feet'?skinId(person?.skin,i):sailId(person?.sail)
+  const prior=this.models.get(key)
+  if(prior&&prior.userData.outfit!==outfit){
+   prior.traverse(o=>o.geometry?.dispose());prior.removeFromParent();this.models.delete(key)
+  }
   if(!this.models.has(key)){
    const group=new T.Group()
+   group.userData.outfit=outfit
    if(type==='feet'){
-    group.add(...gloves(paintShips[i]));this.cam.add(group)
+    group.add(...gloves(paintShips[i],PIRATES[outfit]));this.cam.add(group)
    }else{
-    group.add(quarterdeck(paintShips[i],type==='gun'));group.children[0].visible=true
+    group.add(quarterdeck(paintShips[i],type==='gun',outfit));group.children[0].visible=true
     this.w.scene.add(group)
    }
    group.visible=false;this.models.set(key,group)
@@ -57,7 +67,9 @@ export class Lookout{
   if(!this.available&&!this.first)return
   this.first=!this.first;this.pinned=null;this.subject=null
   this.input.reset()
-  this.sync(0);this.touch()
+  this.sync(0)
+  if(this.active)this.input.grab()
+  this.touch()
  }
  off(){
   if(!this.first)return
@@ -71,10 +83,11 @@ export class Lookout{
  }
  recenter(){
   this.look=0;this.fov=this.kind==='action'?82:77
-  this.pitch=this.kind==='action'?(this.trial?.game.mode==='cannon'?-.175:-.344):this.kind==='road'?-.134:.034
+  this.pitch=this.kind==='action'?(['cannon','regatta'].includes(this.trial?.game.mode)?-.175:-.344):this.kind==='road'?-.134:.034
   if(this.kind==='action'){
    const p=this.trial.game.players[this.index]
-   this.angle=this.trial.game.mode==='gates'?0:angle(-p.x,-p.z)
+   const g=this.trial.game,gate=g.course?.[p.gate]
+   this.angle=g.mode==='gates'?0:gate?angle(gate.x-p.x,gate.z-p.z):angle(-p.x,-p.z)
   }
   this.input.translate();this.touch()
  }
@@ -84,6 +97,7 @@ export class Lookout{
   const allowed=!!kind&&!dialog&&!t?.paused&&(!t||!document.getElementById('quitLayer'))
   const active=this.first&&!!kind
   const changed=t!==this.trial||kind!==this.kind
+  if((!active||!allowed||changed)&&(this.input.locked||this.input.relative||this.input.capturePending))this.input.unlock()
   if(changed||!allowed&&this.available){
    this.input.reset()
    if(changed){this.pinned=null;this.subject=null;this.kind=kind;this.trial=t}
@@ -93,6 +107,9 @@ export class Lookout{
    this.active=active;this.available=allowed
    this.hud.hidden=!allowed
    this.hud.dataset.kind=kind
+   const racing=kind==='action'&&t?.game?.mode==='regatta'
+   this.needle.hidden=!racing
+   this.input.status()
    this.hud.classList.toggle('enabled',active)
    document.body.classList.toggle('aboard',active)
    this.button.setAttribute('aria-pressed',String(active))
@@ -169,8 +186,8 @@ export class Lookout{
  action(){
   const t=this.trial,j=this.index,g=t.game,m=g.mode,p=g.players[j],actor=t.channel.cast[j],pos=actor.root.position
   this.hidden=[actor.root,actor.halo,actor.sh]
-  if(m==='cannon'){
-   this.takeDeck(pos,p.id,true,0)
+  if(m==='cannon'||m==='regatta'){
+   this.takeDeck(pos,p.id,m==='cannon',m==='regatta'?1:0)
    this.model.scale.setScalar(.656)
    this.model.rotation.y=-this.angle-this.look
    this.cam.position.y=pos.y+1.23
@@ -184,7 +201,11 @@ export class Lookout{
     hand.rotation.set(-.19-.097*ph,-d*.28,d*.45)
    }
   }
-  set(this.island,p.out?'Возвращение…':p.y>.1?'В прыжке':m==='cannon'?'Канонир':'На арене')
+  if(m==='regatta'){
+   const q=g.course[p.gate],dir=angle(q.x-pos.x,q.z-pos.z)
+   this.needle.style.transform='rotate('+(arc(dir-this.angle-this.look)-PI/2)+'rad)'
+  }
+  set(this.island,p.out?'Возвращение…':p.y>.1?'В прыжке':m==='cannon'?'Канонир':m==='regatta'?'Ворота '+(p.gate+1)+' · R':'На арене')
   return p.out?-.1:0
  }
  render(dt){

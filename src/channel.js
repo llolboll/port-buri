@@ -2,7 +2,7 @@ import * as T from 'three';
 import {PI,TAU,S,C,clamp,Kit,tree,ship,lit,dark,brass,edge,sail,timber,wood,plank,paint} from './art.js';
 import {paintShips,shadow,haze} from './world.js';
 export class Channel{
- constructor(w,ids,road){
+ constructor(w,ids,road,captains=[]){
   this.w=w;this.road=road;this.ids=ids;this.n=ids.length;this.g=new T.Group();w.channel=this;
   w.setMode('trial');w.scene.add(this.g);w.renderer.shadowMap.needsUpdate=true;
   this.spacing=8.86;this.boats=[];this.items=[];this.sides=[];
@@ -36,7 +36,7 @@ export class Channel{
      let z=i*.52-16;k.quad([x-.015,.079,z],[x+.015,.079,z],[x+.015,.079,z+.23],[x-.015,.079,z+.23],0x76beb6)
     }
    }
-   let sh=ship(paintShips[ids[j]],ids[j]),mesh=new T.Group(),trail=protoWake.clone(),oval=protoShadow.clone();
+   let sh=ship(paintShips[ids[j]],ids[j],true,captains[j]?.sail),mesh=new T.Group(),trail=protoWake.clone(),oval=protoShadow.clone();
    sh.rotation.y=PI/2;sh.scale.setScalar(.94);oval.scale.set(.805,1.529,1);trail.position.y=.12;
    mesh.add(sh,trail,oval);this.g.add(mesh);this.boats.push({mesh,sh,trail});
    const items=[];
